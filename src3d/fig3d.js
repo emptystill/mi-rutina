@@ -156,8 +156,10 @@ function buildProps(scene, fig) {
       const m = mesh(new BoxGeometry(w, 0.012, 0.62), M('#2f6f5a', 0.9), scene);
       m.position.set(((pr.x1 + pr.x2) / 2 - 100) * U, 0.006, 0);
     } else if (pr.t === 'wall') {
-      const m = mesh(new BoxGeometry(0.1, 3.2, 3), M('#363d4a', 0.95), scene);
-      m.position.set((pr.x - 100) * U - 0.05 - 0.07, 1.6, 0);
+      // Pared detrás de la persona; si está delante (a la derecha) es una columna angosta para no tapar la cámara
+      const r = pr.side === 'r';
+      const m = mesh(new BoxGeometry(0.1, r ? 2.3 : 3.2, r ? 0.6 : 3), M(r ? '#4a5262' : '#363d4a', 0.95), scene);
+      m.position.set((pr.x - 100) * U + (r ? 0.12 : -0.12), r ? 1.15 : 1.6, 0);
     } else if (pr.t === 'door') {
       const x = (pr.x - 100) * U;
       const frame = mesh(new BoxGeometry(0.08, 2.15, 1.05), M('#4a5160'), scene); frame.position.set(x + 0.06, 1.075, 0);
@@ -229,7 +231,9 @@ function rig(id, F) {
   const camera = new PerspectiveCamera(32, 1.5, 0.05, 50);
   const dist = (h * U / 2) / Math.tan((32 / 2) * Math.PI / 180) * 1.22;
   sun.target.position.copy(target); scene.add(sun.target);
-  return (rigs[id] = { scene, P, dyn, camera, target, dist });
+  // Con pared a la derecha la cámara se queda casi de perfil para que la pared no tape a la persona
+  const wallR = fig.props.some((pr) => pr.t === 'wall' && pr.side === 'r');
+  return (rigs[id] = { scene, P, dyn, camera, target, dist, wallR });
 }
 
 // Dibuja la figura `id` en el instante `time` sobre el lienzo 2D `canvas`
@@ -239,7 +243,7 @@ export function draw(id, time, canvas, F) {
   posePerson(r.P, F.poseAt(id, time));
   r.dyn.forEach((fn) => fn(r.P));
   // Cámara a 3/4 que se balancea suavemente para mostrar el volumen
-  const az = (r.P.front ? 0.32 : 0.55) + 0.22 * Math.sin(time * 0.45);
+  const az = r.wallR ? 0.1 + 0.1 * Math.sin(time * 0.45) : (r.P.front ? 0.32 : 0.55) + 0.22 * Math.sin(time * 0.45);
   const el = 0.2;
   r.camera.position.set(
     r.target.x + Math.sin(az) * Math.cos(el) * r.dist,

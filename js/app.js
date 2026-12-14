@@ -191,7 +191,7 @@
         <details>
           <summary><strong>🔥 Calentamiento (8–10 min)</strong></summary>
           <p class="muted small" style="margin-top:8px">${wu.general}</p>
-          <ul>${wu[day.type].map((x) => `<li>${x}</li>`).join('')}</ul>
+          <div class="wu-list">${wu[day.type].map(warmupItem).join('')}</div>
         </details>
       </div>
 
@@ -233,6 +233,17 @@
         </div>`;
     }
     return `<div class="ex-media ph"><span class="ph-ic" aria-hidden="true">${PATTERN_ICON[pattern] || '🏋️'}</span><span class="media-tag">Toca ▶ Video para ver la técnica</span></div>`;
+  }
+  // Calentamiento: cada movimiento con su foto o animación
+  const EX_BY_ID = {};
+  Object.values(window.EXERCISES || {}).flat().forEach((e) => { EX_BY_ID[e.id] = e; });
+  function warmupItem(w) {
+    const x = w.id && (EX_BY_ID[w.id] || (window.FIGURES && FIGURES.has(w.id) ? { id: w.id, n: w.n } : null));
+    const media = x ? exerciseMedia(x, '') : `<div class="ex-media ph"><span class="ph-ic" aria-hidden="true">🏋️</span></div>`;
+    return `<div class="wu-item">${media}
+        <div class="wu-text"><strong>${esc(w.n)}</strong><span class="muted small">${esc(w.d)}</span>
+          ${x ? `<a class="wu-video" href="${videoUrl({ n: w.n })}" target="_blank" rel="noopener">▶ Video</a>` : ''}</div>
+      </div>`;
   }
   const videoUrl = (x) => `https://www.youtube.com/results?search_query=${encodeURIComponent(x.n + ' técnica correcta')}`;
 

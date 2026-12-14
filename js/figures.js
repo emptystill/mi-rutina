@@ -99,6 +99,54 @@
         { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [93, 50], h1: [87, 66], e2: [109, 47], h2: [120, 37], k1: [100, 95], f1: [100, 116], k2: [121, 72], f2: [119, 95] },
       ],
     },
+    // ---------- Calentamiento ----------
+    circulos_brazos: {
+      label: 'Brazos estirados a los lados; dibuja círculos pequeños y luego grandes',
+      face: 0, lin: 1, seg: 0.32, props: [{ t: 'floor' }],
+      poses: [
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [70.5, 29.5], h1: [52.0, 26.0], e2: [129.5, 29.5], h2: [148.0, 26.0], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [68.0, 30.5], h1: [47.1, 28.1], e2: [132.0, 30.5], h2: [152.9, 28.1], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [67.0, 33.0], h1: [45.0, 33.0], e2: [133.0, 33.0], h2: [155.0, 33.0], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [68.0, 35.5], h1: [47.1, 37.9], e2: [132.0, 35.5], h2: [152.9, 37.9], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [70.5, 36.5], h1: [52.0, 40.0], e2: [129.5, 36.5], h2: [148.0, 40.0], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [73.0, 35.5], h1: [56.9, 37.9], e2: [127.0, 35.5], h2: [143.1, 37.9], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [74.0, 33.0], h1: [59.0, 33.0], e2: [126.0, 33.0], h2: [141.0, 33.0], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [73.0, 30.5], h1: [56.9, 28.1], e2: [127.0, 30.5], h2: [143.1, 28.1], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+      ],
+    },
+    retraccion_escapulas: {
+      label: 'Brazos al frente; lleva los codos atrás juntando las escápulas',
+      face: 1, props: [{ t: 'floor' }],
+      poses: [
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [121, 33], h1: [142, 33], k1: [101, 95], f1: [100, 116] },
+        { head: [99, 17], neck: [98, 30], hip: [100, 72], e1: [80, 40], h1: [99, 33], k1: [101, 95], f1: [100, 116] },
+        { head: [99, 17], neck: [98, 30], hip: [100, 72], e1: [80, 40], h1: [99, 33], k1: [101, 95], f1: [100, 116] },
+      ],
+    },
+    balanceo_pierna: {
+      label: 'Apoyado en la pared, balancea la pierna adelante y atrás sin arquear la espalda',
+      face: 1, props: [{ t: 'floor' }, { t: 'wall', x: 150, side: 'r' }],
+      poses: [
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [121, 40], h1: [143, 44], k1: [118, 86], f1: [136, 98], k2: [100, 95], f2: [100, 116] },
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [121, 40], h1: [143, 44], k1: [84, 88], f1: [70, 104], k2: [100, 95], f2: [100, 116] },
+      ],
+    },
+    movilidad_tobillo: {
+      label: 'Pie cerca de la pared; lleva la rodilla a tocarla sin despegar el talón',
+      face: 1, props: [{ t: 'floor' }, { t: 'wall', x: 158, side: 'r' }],
+      poses: [
+        { head: [129, 22], neck: [126, 35], hip: [120, 78], e1: [140, 48], h1: [155, 50], k1: [140, 95], f1: [146, 116], k2: [106, 98], f2: [96, 116] },
+        { head: [139, 24], neck: [136, 37], hip: [130, 80], e1: [143, 56], h1: [155, 50], k1: [151, 95], f1: [146, 116], k2: [111, 99], f2: [96, 116] },
+      ],
+    },
+    gato_vaca: {
+      label: 'En cuadrupedia: redondea la espalda mirando al ombligo y luego arquéala mirando al frente',
+      face: 1, seg: 1.6, props: [{ t: 'floor' }, { t: 'mat', x1: 14, x2: 190 }],
+      poses: [
+        { head: [146, 94], neck: [140, 78], hip: [72, 79], e1: [140, 98], h1: [140, 117], k1: [72, 116], f1: [42, 116] },
+        { head: [155, 67], neck: [140, 86], hip: [72, 87], e1: [140, 102], h1: [140, 117], k1: [72, 116], f1: [42, 116] },
+      ],
+    },
   };
 
   // ---------- Geometría ----------
@@ -131,6 +179,7 @@
       if (layer === 'back') {
         if (pr.t === 'floor') return '<rect x="-200" y="120" width="600" height="60" fill="#1c212a"/><line x1="-200" y1="120" x2="400" y2="120" stroke="#353c4a" stroke-width="1.5"/>';
         if (pr.t === 'mat') return `<rect x="${pr.x1}" y="117.5" width="${pr.x2 - pr.x1}" height="3" rx="1.5" fill="#2f6f5a"/>`;
+        if (pr.t === 'wall' && pr.side === 'r') return `<rect x="${pr.x}" y="-100" width="400" height="220" fill="#2a303b"/><rect x="${pr.x}" y="-100" width="3" height="220" fill="#3a4250"/>`;
         if (pr.t === 'wall') return `<rect x="-200" y="-100" width="${pr.x + 200}" height="220" fill="#2a303b"/><rect x="${pr.x - 3}" y="-100" width="3" height="220" fill="#3a4250"/>`;
         if (pr.t === 'door') return `<rect x="${pr.x - 3}" y="2" width="29" height="118" fill="#3a4250"/><rect x="${pr.x}" y="5" width="23" height="115" fill="#5b4636"/><rect x="${pr.x + 3}" y="10" width="17" height="44" rx="1" fill="#4e3b2d"/><rect x="${pr.x + 3}" y="72" width="17" height="44" rx="1" fill="#4e3b2d"/><circle cx="${pr.x + 2.5}" cy="66" r="2.6" fill="#d1d5db"/>`;
         if (pr.t === 'chair') return `<rect x="${pr.x}" y="${pr.y}" width="40" height="6" rx="2" fill="#7a5a43"/><rect x="${pr.x + 3}" y="${pr.y + 6}" width="4" height="${120 - pr.y - 6}" fill="#5e4433"/><rect x="${pr.x + 33}" y="${pr.y + 6}" width="4" height="${120 - pr.y - 6}" fill="#5e4433"/><rect x="${pr.x + 33}" y="${pr.y - 34}" width="5" height="34" rx="2" fill="#6b4e3a"/>`;
@@ -215,8 +264,8 @@
   function poseAt(f, time) {
     const poses = f.poses.map(full);
     const n = poses.length;
-    const tt = (time / SEG) % n;
-    const i = Math.floor(tt), t = ease(tt - i);
+    const tt = (time / (f.seg || SEG)) % n;
+    const i = Math.floor(tt), t = f.lin ? tt - i : ease(tt - i);
     const a = poses[i], b = poses[(i + 1) % n];
     const out = {};
     for (const k of Object.keys(a)) out[k] = lerp(a[k], b[k], t);
@@ -243,7 +292,7 @@
     f.props.forEach((pr) => {
       if (pr.t === 'door') xs.push(pr.x + 28);
       if (pr.t === 'chair') { xs.push(pr.x + 42); ys.push(pr.y - 36); }
-      if (pr.t === 'wall') xs.push(pr.x - 12);
+      if (pr.t === 'wall') xs.push(pr.side === 'r' ? pr.x + 12 : pr.x - 12);
     });
     let x0 = Math.min(...xs) - 14, x1 = Math.max(...xs) + 14;
     let y0 = Math.min(...ys) - 16, y1 = Math.max(Math.max(...ys) + 8, 127);

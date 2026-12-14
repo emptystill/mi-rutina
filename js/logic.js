@@ -251,13 +251,32 @@
     return { split, style: GOAL_STYLE[p.objetivo], phase, days, warmup: warmup(p), cardio: cardio(p), progression: progression(p), notes: notes(p) };
   }
 
+  const APPROACH = { n: 'Series de aproximación', d: '1–2 series del primer ejercicio con poco peso' };
   function warmup(p) {
     const general = '5–8 min de cardio suave (bici, caminar rápido, elíptica) hasta empezar a sudar un poco.';
     return {
       general,
-      upper: ['Círculos de brazos y rotaciones de hombro (20 s cada dirección)', 'Retracciones de escápula en pared o en el suelo (10)', 'Flexiones inclinadas suaves (8–10)', '1–2 series de aproximación del primer ejercicio con poco peso'],
-      lower: ['Sentadillas sin peso lentas (10)', 'Balanceos de pierna adelante/atrás y lateral (10 por lado)', 'Puente de glúteo (10)', 'Movilidad de tobillo: rodilla a la pared (8 por lado)', '1–2 series de aproximación del primer ejercicio con poco peso'],
-      full: ['Sentadillas sin peso (10)', 'Círculos de brazos (20 s)', 'Puente de glúteo (10)', 'Gato-vaca para la columna (8)', '1–2 series de aproximación del primer ejercicio con poco peso'],
+      // id: animación propia (figures.js) o foto de un ejercicio de la base de datos
+      upper: [
+        { id: 'circulos_brazos', n: 'Círculos de brazos', d: '20 s hacia delante y 20 s hacia atrás' },
+        { id: 'retraccion_escapulas', n: 'Retracciones de escápula', d: '10 repeticiones lentas' },
+        { id: 'flexiones_inclinadas', n: 'Flexiones inclinadas suaves', d: '8–10 repeticiones' },
+        APPROACH,
+      ],
+      lower: [
+        { id: 'sentadilla_corporal', n: 'Sentadillas sin peso, lentas', d: '10 repeticiones' },
+        { id: 'balanceo_pierna', n: 'Balanceos de pierna', d: '10 por lado (adelante/atrás y de lado)' },
+        { id: 'puente_gluteo', n: 'Puente de glúteo', d: '10 repeticiones' },
+        { id: 'movilidad_tobillo', n: 'Movilidad de tobillo: rodilla a la pared', d: '8 por lado' },
+        APPROACH,
+      ],
+      full: [
+        { id: 'sentadilla_corporal', n: 'Sentadillas sin peso', d: '10 repeticiones' },
+        { id: 'circulos_brazos', n: 'Círculos de brazos', d: '20 s' },
+        { id: 'puente_gluteo', n: 'Puente de glúteo', d: '10 repeticiones' },
+        { id: 'gato_vaca', n: 'Gato-vaca para la columna', d: '8 repeticiones' },
+        APPROACH,
+      ],
     };
   }
 
