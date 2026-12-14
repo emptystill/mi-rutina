@@ -3,7 +3,7 @@
   const EX = typeof module !== 'undefined' && module.exports ? require('./exercises.js') : root.EXERCISES;
 
   const COMPOUND = ['sentadilla', 'bisagra', 'empuje_h', 'empuje_v', 'tiron_h', 'tiron_v', 'zancada'];
-  const FALLBACK = { empuje_v: 'empuje_h', tiron_v: 'tiron_h', zancada: 'sentadilla', femoral: 'bisagra', hombro_post: 'tiron_h', tiron_h: 'hombro_post', triceps: 'empuje_h', biceps: 'tiron_h', empuje_h: 'triceps' };
+  const FALLBACK = { empuje_v: 'empuje_h', tiron_v: 'tiron_h', zancada: 'sentadilla', femoral: 'bisagra', hombro_post: 'tiron_h', tiron_h: 'hombro_post', triceps: 'empuje_h', biceps: 'tiron_h', empuje_h: 'triceps', pecho_aisl: 'empuje_h', cuad_aisl: 'sentadilla', acarreo: 'core' };
   const LEVEL_NUM = { principiante: 1, intermedio: 2, avanzado: 3 };
 
   const LABELS = {
@@ -42,13 +42,55 @@
       why: 'La clásica división empuje/tirón/pierna repetida dos veces: alto volumen y frecuencia 2 por músculo. Exige buen descanso y alimentación; por eso es más adecuada para niveles intermedio/avanzado.' },
   };
 
-  // Esquemas de series/repeticiones por objetivo
-  const SCHEMES = {
-    fuerza: { comp: { sets: 4, reps: '4–6', rest: '2–3 min', restSec: 150 }, acc: { sets: 3, reps: '8–10', rest: '90 s', restSec: 90 } },
-    musculo: { comp: { sets: 4, reps: '6–10', rest: '2 min', restSec: 120 }, acc: { sets: 3, reps: '10–15', rest: '60–90 s', restSec: 75 } },
-    grasa: { comp: { sets: 3, reps: '8–12', rest: '90 s', restSec: 90 }, acc: { sets: 3, reps: '12–15', rest: '60 s', restSec: 60 } },
-    salud: { comp: { sets: 3, reps: '10–12', rest: '60–90 s', restSec: 75 }, acc: { sets: 2, reps: '12–15', rest: '60 s', restSec: 60 } },
+  // ---------- Estilo de cada objetivo ----------
+  // Ejercicios preferidos por objetivo: se eligen primero cuando están disponibles.
+  const GOAL_PREF = {
+    fuerza: ['press_banca', 'press_militar', 'sentadilla_barra', 'peso_muerto', 'peso_muerto_rumano', 'remo_barra', 'dominadas', 'dominadas_negativas', 'hip_thrust', 'sentadilla_goblet', 'press_mancuernas', 'press_hombro_mancuernas', 'flexiones', 'fondos_paralelas', 'curl_barra', 'bulgara', 'elevacion_piernas', 'plancha', 'remo_mancuerna'],
+    musculo: ['press_inclinado_mancuernas', 'press_maquina', 'press_hombro_mancuernas', 'press_hombro_maquina', 'prensa', 'hip_thrust', 'remo_polea', 'remo_pecho_apoyado', 'jalon', 'dominadas_asistidas', 'pmr_mancuernas', 'bulgara', 'curl_femoral', 'elev_lateral_polea', 'elev_laterales', 'curl_polea', 'curl_martillo', 'ext_polea', 'press_frances', 'cruce_poleas', 'peck_deck', 'extension_cuad', 'flexiones_inclinadas', 'flexiones_pausa', 'curl_deslizante'],
+    grasa: ['sentadilla_goblet', 'press_mancuernas', 'remo_mancuerna', 'zancada_caminando', 'zancada_inversa', 'step_up', 'pmr_mancuernas', 'flexiones', 'remo_invertido', 'press_hombro_mancuernas', 'kb_swing', 'mountain_climbers', 'bici_intervalos', 'dead_bug', 'plancha', 'hip_thrust_mancuerna', 'jalon'],
+    salud: ['sentadilla_caja', 'sentadilla_goblet', 'step_up', 'press_maquina', 'flexiones_inclinadas', 'remo_polea', 'remo_toalla', 'remo_pecho_apoyado', 'jalon', 'puente_gluteo', 'hip_thrust_mancuerna', 'bird_dog', 'dead_bug', 'plancha_lateral', 'paseo_granjero', 'face_pull', 'pajaros', 'elevacion_talones', 'press_hombro_maquina', 'marcha_rodillas'],
   };
+
+  const GOAL_STYLE = {
+    fuerza: { name: 'Estilo fuerza', why: 'Pocos ejercicios centrados en los básicos (sentadilla, press, peso muerto, remo, dominadas). El primero de cada día es el ejercicio principal ⭐: pocas repeticiones, mucho peso y descansos largos. Los ejercicios principales se mantienen 2 ciclos seguidos para que puedas medir cuánto subes; los accesorios rotan cada ciclo.' },
+    musculo: { name: 'Estilo hipertrofia', why: 'Más ejercicios y más series por músculo, con máquinas y ejercicios de aislamiento (aperturas, extensiones, curls) para trabajar cada músculo desde varios ángulos. Los ejercicios rotan cada ciclo de 4 semanas para dar estímulos nuevos.' },
+    grasa: { name: 'Estilo quema de grasa', why: 'Superseries: haces dos ejercicios seguidos (A1 y A2) y descansas al terminar el par. Así haces más trabajo en menos tiempo y mantienes el pulso alto. Los descansos se acortan semana a semana y al final hay un finalizador de intervalos.' },
+    salud: { name: 'Estilo salud y funcional', why: 'Movimientos útiles para la vida diaria (sentarse y levantarse, subir escalones, cargar peso), con trabajo de core y estabilidad y un volumen moderado que se tolera bien. Incluye un acarreo (paseo del granjero), uno de los ejercicios más completos para postura y agarre.' },
+  };
+
+  // Fases del ciclo de 4 semanas
+  const PHASES = ['Adaptación', 'Acumulación', 'Intensificación', 'Descarga'];
+  const PHASE_DESC = {
+    fuerza: ['Pesos cómodos (deja 3 repeticiones en reserva) para afinar la técnica de los básicos.', 'Menos repeticiones y más peso en el ejercicio principal.', 'La semana más pesada: series de 3 repeticiones con muy buena técnica.', 'Descarga: menos series y peso ligero. Te recuperas y vuelves más fuerte al siguiente ciclo.'],
+    musculo: ['Volumen moderado y lejos del fallo para preparar los músculos.', 'Subimos a 4 series en los ejercicios principales.', 'Más cerca del fallo (RIR 1) y más series en accesorios: la semana de mayor estímulo.', 'Descarga: la mitad de series. Aquí es donde el músculo se recupera y crece.'],
+    grasa: ['Descansos de 90 s para coger el ritmo de las superseries.', 'Descansos más cortos: más trabajo en menos tiempo.', 'Máxima densidad: descansos cortos y finalizador más largo.', 'Descarga: menos series para recuperar energía. Mantén los pasos diarios.'],
+    salud: ['Pocas series para empezar con buenas sensaciones.', 'Añadimos una serie a los ejercicios principales.', 'Más series y descansos algo más cortos.', 'Descarga: semana suave para recuperar.'],
+  };
+  const BEGINNER_W4 = 'Consolidación: repite las cargas de la semana pasada intentando hacer 1 repetición más. Los principiantes aún no necesitan descarga.';
+
+  // [series, repeticiones, RIR, descanso, segundos] por semana (1, 2, 3, descarga)
+  const W = {
+    fuerza: {
+      principal: [[5, '5', 3, '3 min', 180], [5, '4', 2, '3 min', 180], [5, '3', 1, '3–4 min', 210], [3, '3', 4, '2 min', 120]],
+      comp: [[4, '6', 3, '2–3 min', 150], [4, '5', 2, '2–3 min', 150], [4, '4', 2, '2–3 min', 150], [2, '5', 4, '2 min', 120]],
+      acc: [[3, '8–10', 2, '90 s', 90], [3, '8–10', 2, '90 s', 90], [3, '8–10', 1, '90 s', 90], [2, '8–10', 4, '90 s', 90]],
+    },
+    musculo: {
+      comp: [[3, '8–10', 3, '2 min', 120], [4, '8–10', 2, '2 min', 120], [4, '6–8', 1, '2 min', 120], [2, '8–10', 4, '90 s', 90]],
+      acc: [[3, '12–15', 2, '75 s', 75], [3, '10–12', 2, '75 s', 75], [4, '10–12', 1, '75 s', 75], [2, '12–15', 4, '60 s', 60]],
+    },
+    grasa: {
+      comp: [[3, '10–12', 3, '90 s', 90], [3, '10–12', 2, '75 s', 75], [4, '10–12', 2, '60 s', 60], [2, '10–12', 4, '60 s', 60]],
+      acc: [[3, '12–15', 2, '60 s', 60], [3, '12–15', 2, '45 s', 45], [3, '15', 1, '45 s', 45], [2, '12–15', 4, '45 s', 45]],
+    },
+    salud: {
+      comp: [[2, '12', 3, '75 s', 75], [3, '10–12', 3, '75 s', 75], [3, '10–12', 2, '60 s', 60], [2, '10', 4, '60 s', 60]],
+      acc: [[2, '12–15', 3, '60 s', 60], [2, '12–15', 2, '60 s', 60], [3, '12–15', 2, '60 s', 60], [2, '12', 4, '60 s', 60]],
+    },
+  };
+
+  const UNILATERAL = ['zancada_caminando', 'bulgara', 'zancada_inversa', 'step_up', 'pmr_una_pierna', 'puente_una_pierna', 'remo_mancuerna'];
+  const baseOf = (s) => s.split('+')[0];
 
   function slotsForDuration(min, level) {
     const n = min <= 30 ? 4 : min <= 45 ? 5 : min <= 60 ? 6 : 7;
@@ -74,29 +116,79 @@
     const lvl = LEVEL_NUM[p.nivel] || 1;
     const base = (EX[pattern] || []).filter((e) => eq.includes(e.eq) && !e.avoid.some((a) => avoid.includes(a)));
     const byLevel = base.filter((e) => e.lvl <= lvl);
-    return byLevel.length ? byLevel : base; // si no hay de tu nivel, usa la más accesible disponible
+    let list = byLevel.length ? byLevel : base; // si no hay de tu nivel, usa la más accesible disponible
+    // Si tienes equipo, no te proponemos versiones sin peso cuando hay al menos 2 opciones con carga
+    if (p.lugar !== 'corporal' && !['core', 'metabolico', 'acarreo'].includes(pattern)) {
+      const loaded = list.filter((e) => e.eq !== 'corporal');
+      if (loaded.length >= 2) list = loaded;
+    }
+    // Los preferidos para tu objetivo van primero (manteniendo el orden de la base de datos)
+    const pref = GOAL_PREF[p.objetivo] || [];
+    return [...list.filter((e) => pref.includes(e.id)), ...list.filter((e) => !pref.includes(e.id))];
   }
 
-  function scheme(p, pattern, ex) {
-    const s = SCHEMES[p.objetivo] || SCHEMES.salud;
-    const rir = p.nivel === 'principiante' ? 3 : p.nivel === 'intermedio' ? 2 : 1;
+  // Construye la lista de huecos de un día según el objetivo
+  function buildSlots(tpl, p, di, maxSlots) {
+    const all = tpl.slots;
+    const isComp = (s) => COMPOUND.includes(baseOf(s));
+    const isCore = (s) => baseOf(s) === 'core';
+    if (p.objetivo === 'fuerza') {
+      const n = Math.max(3, maxSlots - 1); // menos ejercicios: los descansos son largos
+      const main = [...all.filter(isComp), ...all.filter((s) => !isComp(s) && !isCore(s))].slice(0, n - 1);
+      return [...main, all.find(isCore) || 'core'];
+    }
+    if (p.objetivo === 'musculo') {
+      const iso = tpl.type === 'upper' ? 'pecho_aisl' : tpl.type === 'lower' ? 'cuad_aisl' : di % 2 ? 'cuad_aisl' : 'pecho_aisl';
+      const comps = all.filter(isComp).slice(0, 3);
+      const rest = all.filter((s) => !comps.includes(s));
+      const n = Math.min(p.nivel === 'principiante' ? 6 : 8, maxSlots + (p.duracion >= 60 ? 1 : 0));
+      return [...comps, iso, ...rest].slice(0, n);
+    }
+    if (p.objetivo === 'grasa') {
+      // Superseries: caben más ejercicios en el mismo tiempo
+      const n = Math.min(7, maxSlots + 1);
+      const slots = all.filter((s) => !isCore(s)).slice(0, n - 1);
+      slots.push(all.find(isCore) || 'core');
+      if (p.duracion >= 45) slots.push('metabolico');
+      return slots;
+    }
+    // salud: básicos + acarreo + core
+    const main = all.filter((s) => !isCore(s)).slice(0, Math.max(2, maxSlots - 2));
+    return [...main, 'acarreo', all.find(isCore) || 'core'];
+  }
+
+  function scheme(p, pattern, ex, role, cycle) {
+    const beginner = p.nivel === 'principiante';
+    // Los principiantes no hacen descarga: semana 4 = consolidación con la carga de la semana 3
+    const wi = beginner ? [0, 1, 1, 2][cycle.week - 1] : cycle.week - 1;
+    const deload = !beginner && cycle.week === 4;
+    const adjRir = (r) => Math.min(4, Math.max(1, r + (beginner ? 1 : p.nivel === 'avanzado' ? -1 : 0)));
+
     if (pattern === 'metabolico') {
-      return { sets: p.nivel === 'principiante' ? 5 : 8, unit: 'rondas', reps: '30 s trabajo / 30 s descanso', rest: '30 s', restSec: 30, rir: null };
+      const rounds = (beginner ? [4, 5, 6, 4] : [5, 6, 8, 4])[cycle.week - 1];
+      const wr = ['20 s trabajo / 40 s suave', '30 s trabajo / 30 s suave', '40 s trabajo / 20 s suave', '20 s trabajo / 40 s suave'][deload ? 3 : wi];
+      return { sets: rounds, unit: 'rondas', reps: wr, rest: '—', restSec: 30, rir: null };
+    }
+    if (pattern === 'acarreo') {
+      return { sets: deload ? 2 : 3, unit: 'series', reps: ['30 s', '40 s', '45 s', '30 s'][deload ? 3 : wi], rest: '60 s', restSec: 60, rir: null };
     }
     if (pattern === 'core') {
-      const reps = ex.time ? (p.nivel === 'principiante' ? '20–30 s' : '30–45 s') : (p.nivel === 'principiante' ? '8 por lado' : '10–12 por lado');
-      if (ex.id === 'elevacion_piernas' || ex.id === 'rueda') return { sets: 3, unit: 'series', reps: '8–12', rest: '60 s', restSec: 60, rir };
-      return { sets: 3, unit: 'series', reps, rest: '45 s', restSec: 45, rir: null };
+      if (ex.id === 'elevacion_piernas' || ex.id === 'rueda') return { sets: deload ? 2 : 3, unit: 'series', reps: ['8', '10', '12', '8'][deload ? 3 : wi], rest: '60 s', restSec: 60, rir: adjRir(2) };
+      const reps = ex.time
+        ? (beginner ? ['20 s', '25 s', '30 s'] : ['30 s', '40 s', '45 s', '30 s'])[deload ? 3 : wi]
+        : (beginner ? ['8 por lado', '10 por lado', '10 por lado'] : ['8 por lado', '10 por lado', '12 por lado', '8 por lado'])[deload ? 3 : wi];
+      return { sets: deload ? 2 : 3, unit: 'series', reps, rest: '45 s', restSec: 45, rir: null };
     }
-    const isComp = COMPOUND.includes(pattern);
-    const b = { ...(isComp ? s.comp : s.acc) };
-    if (p.nivel === 'principiante') {
-      b.sets = Math.max(2, b.sets - 1);
-      if (p.objetivo === 'fuerza' && isComp) b.reps = '6–8';
-    }
-    if (p.nivel === 'avanzado' && isComp && (p.objetivo === 'fuerza' || p.objetivo === 'musculo')) b.sets = Math.min(5, b.sets + 1);
-    if (pattern === 'zancada' || ['zancada_caminando', 'bulgara', 'zancada_inversa', 'step_up', 'pmr_una_pierna', 'puente_una_pierna'].includes(ex.id)) b.reps += ' por pierna';
-    return { ...b, unit: 'series', rir };
+    const table = W[p.objetivo] || W.salud;
+    const kind = role === 'principal' && table.principal ? 'principal' : COMPOUND.includes(pattern) ? 'comp' : 'acc';
+    const [sets0, reps0, rir0, rest, restSec] = table[kind][deload ? 3 : wi];
+    let sets = sets0;
+    if (beginner && kind !== 'acc') sets = Math.max(2, sets - 1);
+    if (p.nivel === 'avanzado' && !deload && kind !== 'acc' && (p.objetivo === 'fuerza' || p.objetivo === 'musculo') && wi >= 1) sets = Math.min(6, sets + 1);
+    let reps = reps0;
+    if (ex.time) reps = ['30 s', '40 s', '45 s', '30 s'][deload ? 3 : wi];
+    else if (UNILATERAL.includes(ex.id) || pattern === 'zancada') reps += ' por lado';
+    return { sets, unit: 'series', reps, rest, restSec, rir: adjRir(rir0) };
   }
 
   function parseSlot(s) {
@@ -104,38 +196,59 @@
     return { pattern: pat, variant: Number(v || 0) };
   }
 
-  // swaps: { "dia-slot": offset } para el botón "Cambiar ejercicio"
-  function generatePlan(p, swaps = {}) {
+  // cycle: { week: 1–4, block: 0,1,2... }   swaps: { "bloque:dia-hueco": desplazamiento } (botón "Cambiar")
+  function generatePlan(p, swaps = {}, cycle = { week: 1, block: 0 }) {
     const split = SPLITS[p.dias] || SPLITS[3];
     const maxSlots = slotsForDuration(p.duracion, p.nivel);
+    const beginner = p.nivel === 'principiante';
     const days = split.days.map((key, di) => {
       const tpl = T[key];
       const used = new Set();
-      const slots = tpl.slots.slice(0, maxSlots);
-      if (p.objetivo === 'grasa' && p.duracion >= 45) slots.push('metabolico');
+      const slots = buildSlots(tpl, p, di, maxSlots);
       const exercises = [];
       slots.forEach((slotStr, si) => {
         const parsed = parseSlot(slotStr);
-        const variant = parsed.variant;
-        const offset = swaps[`${di}-${si}`] || 0;
+        const role = p.objetivo === 'fuerza' && si === 0 ? 'principal' : null;
+        // Rotación por ciclos: en fuerza los básicos cambian cada 2 ciclos; el resto, cada ciclo
+        const keepLonger = p.objetivo === 'fuerza' && COMPOUND.includes(parsed.pattern);
+        const rotation = keepLonger ? Math.floor(cycle.block / 2) : cycle.block;
+        const offset = (swaps[`${cycle.block}:${di}-${si}`] || 0) + rotation;
         let pattern = parsed.pattern, list = [], chosen = null;
         // Prueba el patrón original y, si no hay ejercicios disponibles o ya se usaron todos, su alternativa
         for (const pat of [parsed.pattern, FALLBACK[parsed.pattern]]) {
           if (!pat) continue;
           const l = candidates(pat, p);
           for (let k = 0; k < l.length; k++) {
-            const cand = l[(variant + offset + k) % l.length];
+            const cand = l[(parsed.variant + offset + k) % l.length];
             if (!used.has(cand.id)) { chosen = cand; break; }
           }
           if (chosen) { pattern = pat; list = l; break; }
         }
         if (!chosen) return;
         used.add(chosen.id);
-        exercises.push({ slot: si, pattern, ex: chosen, alternatives: list.length, ...scheme(p, pattern, chosen) });
+        exercises.push({ slot: si, pattern, role, ex: chosen, alternatives: list.length, ...scheme(p, pattern, chosen, role, cycle) });
       });
+      // Superseries para perder grasa: se emparejan los ejercicios de fuerza de dos en dos
+      if (p.objetivo === 'grasa') {
+        const lifts = exercises.filter((e) => e.pattern !== 'metabolico' && e.pattern !== 'core');
+        for (let i = 0; i + 1 < lifts.length; i += 2) {
+          const letter = String.fromCharCode(65 + i / 2);
+          const a = lifts[i], b = lifts[i + 1];
+          a.group = letter + '1'; b.group = letter + '2';
+          a.sets = b.sets = Math.max(a.sets, b.sets);
+          a.rest = `sin descanso → ${letter}2`; a.restSec = 15;
+        }
+      }
       return { key, name: tpl.name, type: tpl.type, weekday: split.week[di], exercises };
     });
-    return { split, days, warmup: warmup(p), cardio: cardio(p), progression: progression(p), notes: notes(p) };
+    const w = cycle.week - 1;
+    const phase = {
+      week: cycle.week, block: cycle.block,
+      name: beginner && cycle.week === 4 ? 'Consolidación' : PHASES[w],
+      desc: beginner && cycle.week === 4 ? BEGINNER_W4 : PHASE_DESC[p.objetivo][w],
+      deload: !beginner && cycle.week === 4,
+    };
+    return { split, style: GOAL_STYLE[p.objetivo], phase, days, warmup: warmup(p), cardio: cardio(p), progression: progression(p), notes: notes(p) };
   }
 
   function warmup(p) {
@@ -178,8 +291,9 @@
       'RIR = repeticiones en reserva. RIR 2 significa terminar la serie cuando sientas que podrías hacer 2 más con buena técnica. No hace falta llegar al fallo.',
       'En ejercicios sin peso: aumenta repeticiones, haz la bajada más lenta (3–4 s), añade pausas o pasa a una variante más difícil (usa "Cambiar ejercicio").',
     ];
-    if (p.nivel !== 'principiante') items.push('Cada 6–8 semanas haz una semana de descarga: mismos ejercicios con la mitad de series y algo menos de peso. Te ayuda a recuperarte y seguir progresando.');
-    else items.push('Las primeras 2–3 semanas prioriza aprender la técnica. Progresarás rápido; la descarga no suele hacer falta hasta pasados unos meses.');
+    items.push('Tu plan va en ciclos de 4 semanas: cada semana cambia la intensidad (series, repeticiones, RIR o descansos) y al empezar un ciclo nuevo cambian los ejercicios. Dentro de un ciclo los ejercicios no cambian, así puedes comparar tus pesos semana a semana.');
+    if (p.nivel !== 'principiante') items.push('La semana 4 es de descarga: menos series y peso más ligero. No te la saltes; es cuando el cuerpo asimila el trabajo de las 3 semanas anteriores.');
+    else items.push('Como principiante, la semana 4 no es de descarga sino de consolidación. Las primeras semanas prioriza aprender la técnica.');
     items.push('Registra el peso que usas en cada ejercicio (lo guardamos por ti) para saber cuándo subir.');
     return items;
   }

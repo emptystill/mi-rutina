@@ -8,6 +8,11 @@
   let state;
   try { state = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { state = defaults(); }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+  // Migración: ciclos de 4 semanas (versiones antiguas no tenían)
+  if (state.profile && !state.cycle) {
+    state.cycle = { startTs: Date.now(), shift: 0 };
+    state.swaps = Object.fromEntries(Object.entries(state.swaps || {}).filter(([k]) => k.includes(':')));
+  }
 
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -118,7 +123,7 @@
     if (error) { errEl.textContent = error; errEl.classList.remove('hidden'); errEl.scrollIntoView({ behavior: 'smooth', block: 'center' }); return; }
     const old = state.profile;
     const planChanged = !old || ['objetivo', 'nivel', 'dias', 'duracion', 'lugar', 'barra'].some((k) => old[k] !== p[k]) || String(old.lesiones) !== String(p.lesiones);
-    if (planChanged) { state.swaps = {}; state.done = {}; state.day = 0; }
+    if (planChanged) { state.swaps = {}; state.done = {}; state.day = 0; state.cycle = { startTs: Date.now(), shift: 0 }; }
     state.profile = p;
     logWeight(p.peso, false);
     save();
@@ -126,11 +131,25 @@
     setTab('rutina');
   }
 
+  // ---------- Ciclo de 4 semanas ----------
+  // La semana avanza al completar tantas sesiones como días entrenas (así unas vacaciones no te hacen saltar semanas).
+  function getCycle() {
+    const c = state.cycle || (state.cycle = { startTs: Date.now(), shift: 0 });
+    const perWeek = state.profile.dias;
+    const sessions = state.history.filter((h) => h.ts && h.ts >= c.startTs).length;
+    const idx = Math.floor(sessions / perWeek) + c.shift;
+    return { idx, week: (idx % 4) + 1, block: Math.floor(idx / 4), doneThisWeek: sessions % perWeek, perWeek };
+  }
+  function jumpToWeek(idx) { state.cycle = { startTs: Date.now(), shift: idx }; state.done = {}; state.day = 0; save(); render(); }
+
   // ---------- Rutina ----------
   function renderRutina() {
     const p = state.profile;
     if (!p) { $('#tab-rutina').innerHTML = needProfile(); return; }
-    const plan = generatePlan(p, state.swaps);
+    const cycle = getCycle();
+    const plan = generatePlan(p, state.swaps, cycle);
+    const ph = plan.phase;
+    const sessionsLeftBlock = (4 - cycle.week) * cycle.perWeek + (cycle.perWeek - cycle.doneThisWeek);
     if (state.day >= plan.days.length) state.day = 0;
     const day = plan.days[state.day];
     const done = state.done[state.day] || [];
@@ -141,10 +160,24 @@
         <h3>${p.nombre ? esc(p.nombre) + ', este' : 'Este'} es tu plan</h3>
         <p class="muted">${plan.split.name}</p>
         <div class="chips">
-          <span class="chip">${LABELS.objetivo[p.objetivo]}</span>
+          <span class="chip">${plan.style.name}</span>
           <span class="chip">${LABELS.nivel[p.nivel]}</span>
           <span class="chip">${LABELS.lugar[p.lugar]}</span>
           <span class="chip">${p.duracion >= 75 ? '75+' : p.duracion} min</span>
+        </div>
+      </div>
+
+      <div class="card cycle ${ph.deload ? 'deload' : ''}">
+        <div class="cycle-top">
+          <span class="muted small">Ciclo ${cycle.block + 1} · Semana ${cycle.week} de 4</span>
+          <span class="tag ${ph.deload ? 'warn' : 'ok'}">${ph.name}</span>
+        </div>
+        <div class="weeks">${[1, 2, 3, 4].map((w) => `<span class="${w < cycle.week ? 'past' : w === cycle.week ? 'now' : ''}">S${w}</span>`).join('')}</div>
+        <p class="small" style="margin-top:10px">${ph.desc}</p>
+        <p class="muted small">Sesiones esta semana: <b>${cycle.doneThisWeek}/${cycle.perWeek}</b> · Ejercicios nuevos en <b>${sessionsLeftBlock}</b> ${sessionsLeftBlock === 1 ? 'sesión' : 'sesiones'}.</p>
+        <div class="ex-actions">
+          <button data-action="next-week">⏭ Pasar a semana ${cycle.week === 4 ? '1 (ciclo nuevo)' : cycle.week + 1}</button>
+          <button data-action="next-block">🔀 Cambiar ejercicios ya</button>
         </div>
       </div>
 
@@ -176,19 +209,10 @@
 
       <h2>¿Por qué esta rutina?</h2>
       <div class="card">
+        <p><b>${plan.style.name}.</b> ${plan.style.why}</p>
         <p>${plan.split.why}</p>
         <p class="muted small">Semana tipo: ${plan.days.map((d) => `<b>${d.weekday}</b> ${esc(d.name)}`).join(' · ')}. Los demás días son de descanso o cardio suave. Puedes mover los días, pero intenta no entrenar el mismo grupo muscular dos días seguidos.</p>
-        <p class="muted small">${schemeExplanation(p)}</p>
       </div>`;
-  }
-
-  function schemeExplanation(p) {
-    return {
-      fuerza: 'Para fuerza usamos pocas repeticiones (4–6) con más peso y descansos largos (2–3 min), para que cada serie sea de máxima calidad.',
-      musculo: 'Para ganar músculo usamos rangos de 6–15 repeticiones cerca del fallo, que es donde se produce la mayor parte del estímulo de crecimiento.',
-      grasa: 'Para perder grasa mantenemos el entrenamiento de fuerza (para conservar tu músculo mientras comes menos) con descansos algo más cortos y un bloque final de intervalos.',
-      salud: 'Para salud general usamos repeticiones moderadas (10–15) y descansos cortos: mejora fuerza, resistencia y salud metabólica sin necesitar mucho tiempo.',
-    }[p.objetivo];
   }
 
   function exerciseCard(e, i, isDone) {
@@ -196,16 +220,19 @@
     const load = state.loads[x.id] ?? '';
     const showLoad = !['corporal'].includes(x.eq) && e.pattern !== 'metabolico';
     return `
-      <div class="ex ${isDone ? 'done' : ''}">
+      <div class="ex ${isDone ? 'done' : ''} ${e.group && e.group.endsWith('1') ? 'ss-first' : ''} ${e.group && e.group.endsWith('2') ? 'ss-second' : ''}">
         <div class="ex-head">
           <div class="ex-num">${i + 1}</div>
-          <div><div class="ex-name">${esc(x.n)}</div><div class="ex-m">${esc(x.m)}</div></div>
+          <div>
+            ${e.role === 'principal' ? '<span class="badge star">⭐ Ejercicio principal</span>' : ''}${e.group ? `<span class="badge ss">Superserie ${e.group}</span>` : ''}
+            <div class="ex-name">${esc(x.n)}</div><div class="ex-m">${esc(x.m)}</div>
+          </div>
           <label class="check" aria-label="Marcar como hecho"><input type="checkbox" data-action="done" data-slot="${e.slot}" ${isDone ? 'checked' : ''}></label>
         </div>
         <div class="scheme">
           <span><b>${e.sets}</b> ${e.unit}</span>
-          <span><b>${e.reps}</b>${x.time || e.pattern === 'metabolico' ? '' : ' reps'}</span>
-          <span>Descanso <b>${e.rest}</b></span>
+          <span>${x.time || e.pattern === 'metabolico' ? `<b>${e.reps}</b>` : e.reps.endsWith(' por lado') ? `<b>${e.reps.replace(' por lado', '')}</b> reps por lado` : `<b>${e.reps}</b> reps`}</span>
+          ${e.rest === '—' ? '' : e.rest.startsWith('sin descanso') ? `<span><b>Sin descanso</b> → pasa a ${e.group.replace('1', '2')}</span>` : `<span>Descanso <b>${e.rest}</b></span>`}
           ${e.rir != null ? `<span>RIR <b>${e.rir}</b></span>` : ''}
         </div>
         ${showLoad ? `<div class="load"><label for="load-${x.id}">Peso usado (kg)</label><input id="load-${x.id}" type="number" inputmode="decimal" step="0.5" min="0" data-action="load" data-id="${x.id}" value="${esc(load)}" placeholder="—"></div>` : ''}
@@ -369,7 +396,7 @@
       }).join('')}</ul>` : '<p class="muted">Aún no hay registros.</p>'}</div>
 
       <h2>Sesiones completadas</h2>
-      <div class="card">${state.history.length ? `<ul class="list">${[...state.history].reverse().slice(0, 15).map((h) => `<li><span>${fmtDate(h.date)}</span><span class="muted">${esc(h.name)} · ${h.done}/${h.total}</span></li>`).join('')}</ul>` : '<p class="muted">Cuando termines tu primera sesión aparecerá aquí.</p>'}</div>
+      <div class="card">${state.history.length ? `<ul class="list">${[...state.history].reverse().slice(0, 15).map((h) => `<li><span>${fmtDate(h.date)}</span><span class="muted">${esc(h.name)} · ${h.done}/${h.total}${h.week ? ` · C${h.block + 1}S${h.week}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Cuando termines tu primera sesión aparecerá aquí.</p>'}</div>
 
       <h2>Tus datos</h2>
       <div class="card">
@@ -389,20 +416,32 @@
     if (t.dataset.day != null) { state.day = Number(t.dataset.day); save(); render(); return; }
     const a = t.dataset.action;
     if (a === 'swap') {
-      const k = `${state.day}-${t.dataset.slot}`;
+      const k = `${getCycle().block}:${state.day}-${t.dataset.slot}`;
       state.swaps[k] = (state.swaps[k] || 0) + 1; save(); render();
     } else if (a === 'timer') startTimer(Number(t.dataset.sec));
     else if (a === 'timer-add') { timerEnd = Math.max(timerEnd, Date.now()) + 15000; $('#timer').classList.remove('finished'); clearInterval(timerInt); timerInt = setInterval(tick, 250); tick(); }
     else if (a === 'timer-stop') { clearInterval(timerInt); $('#timer').classList.add('hidden'); }
     else if (a === 'complete') {
-      const plan = generatePlan(state.profile, state.swaps);
+      const before = getCycle();
+      const plan = generatePlan(state.profile, state.swaps, before);
       const day = plan.days[state.day];
       const done = (state.done[state.day] || []).length;
       if (done === 0 && !confirm('No has marcado ningún ejercicio. ¿Registrar la sesión igualmente?')) return;
-      state.history.push({ date: today(), name: day.name, done, total: day.exercises.length });
+      state.history.push({ date: today(), ts: Date.now(), name: day.name, done, total: day.exercises.length, week: before.week, block: before.block });
       state.done[state.day] = [];
       state.day = (state.day + 1) % plan.days.length;
-      save(); toast('¡Sesión registrada! Buen trabajo 💪'); render(); window.scrollTo(0, 0);
+      save();
+      const after = getCycle();
+      if (after.block !== before.block) toast(`🎉 ¡Ciclo ${before.block + 1} completado! Tus ejercicios han cambiado.`);
+      else if (after.week !== before.week) toast(`✅ ¡Semana ${before.week} completada! Empieza: ${generatePlan(state.profile, state.swaps, after).phase.name}`);
+      else toast('¡Sesión registrada! Buen trabajo 💪');
+      render(); window.scrollTo(0, 0);
+    } else if (a === 'next-week') {
+      const c = getCycle();
+      if (confirm(c.week === 4 ? '¿Empezar un ciclo nuevo? Cambiarán los ejercicios.' : `¿Pasar a la semana ${c.week + 1} sin completar las sesiones de esta?`)) jumpToWeek(c.idx + 1);
+    } else if (a === 'next-block') {
+      const c = getCycle();
+      if (confirm('¿Empezar un ciclo nuevo ahora? Cambiarán los ejercicios y volverás a la semana 1.')) { jumpToWeek((c.block + 1) * 4); toast('🔀 Ejercicios nuevos. ¡A por ello!'); }
     } else if (a === 'export') {
       const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);
