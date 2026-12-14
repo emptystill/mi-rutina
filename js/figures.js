@@ -200,6 +200,81 @@
         { head: [129, 106], neck: [117, 101], hip: [78, 98], e1: [139, 111], h1: [160, 115], k1: [96, 114], f1: [70, 115] },
       ],
     },
+    // ---------- Ejercicios en casa sin foto ----------
+    press_mochila: {
+      label: 'Mochila a la altura del pecho; empújala por encima de la cabeza sin arquear la espalda',
+      face: 1, props: [{ t: 'floor' }, { t: 'bag', at: 'h1' }],
+      poses: [
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [105, 50], h1: [112, 33], k1: [101, 95], f1: [100, 116] },
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [102, 8], h1: [103, -12], k1: [101, 95], f1: [100, 116] },
+      ],
+    },
+    remo_mochila: {
+      label: 'Torso inclinado y espalda recta; tira de la mochila hacia el ombligo',
+      face: 1, props: [{ t: 'floor' }, { t: 'bag', at: 'h1' }],
+      poses: [
+        { head: [133, 33], neck: [122, 38], hip: [92, 68], e1: [124, 60], h1: [126, 82], k1: [97, 93], f1: [92, 116] },
+        { head: [133, 33], neck: [122, 38], hip: [92, 68], e1: [104, 48], h1: [106, 69], k1: [97, 93], f1: [92, 116] },
+      ],
+    },
+    sentadilla_mochila: {
+      label: 'Mochila abrazada al pecho; baja como si te sentaras y sube empujando el suelo',
+      face: 1, props: [{ t: 'floor' }, { t: 'bag', at: 'h1' }],
+      poses: [
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [104, 48], h1: [114, 44], k1: [101, 95], f1: [100, 116] },
+        { head: [107, 42], neck: [102, 55], hip: [84, 94], e1: [106, 74], h1: [120, 62], k1: [108, 94], f1: [100, 116] },
+      ],
+    },
+    pmr_mochila: {
+      label: 'Rodillas un poco dobladas; lleva la cadera atrás bajando la mochila pegada a las piernas',
+      face: 1, props: [{ t: 'floor' }, { t: 'bag', at: 'h1' }],
+      poses: [
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [101, 51], h1: [102, 72], k1: [103, 95], f1: [100, 116] },
+        { head: [136, 43], neck: [124, 48], hip: [88, 70], e1: [124, 70], h1: [123, 91], k1: [98, 94], f1: [100, 116] },
+      ],
+    },
+    gemelo_una_pierna: {
+      label: 'Apoyado en la pared y sobre una pierna, sube el talón lo más alto posible',
+      face: 1, props: [{ t: 'floor' }, { t: 'wall', x: 146, side: 'r' }],
+      poses: [
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [121, 42], h1: [143, 40], k1: [97, 96], f1: [84, 102], k2: [101, 95], f2: [100, 116] },
+        { head: [100, 10], neck: [100, 23], hip: [100, 66], e1: [121, 38], h1: [143, 40], k1: [97, 90], f1: [84, 96], k2: [101, 89], f2: [102, 110] },
+      ],
+    },
+    caminata_oso: {
+      label: 'Rodillas a dos dedos del suelo; avanza moviendo a la vez mano y pie contrarios',
+      face: 1, seg: 0.6, props: [{ t: 'floor' }],
+      poses: [
+        { head: [150, 78], neck: [138, 84], hip: [72, 86], e1: [146, 100], h1: [150, 117], e2: [134, 101], h2: [132, 117], k1: [76, 107], f1: [50, 115], k2: [88, 106], f2: [60, 115] },
+        { head: [150, 78], neck: [138, 84], hip: [72, 86], e1: [134, 101], h1: [132, 117], e2: [146, 100], h2: [150, 117], k1: [88, 106], f1: [60, 115], k2: [76, 107], f2: [50, 115] },
+      ],
+    },
+    boxeo_sombra: {
+      label: 'Guardia alta; golpes rectos alternando brazos y volviendo siempre a la guardia',
+      face: 1, seg: 0.45, props: [{ t: 'floor' }],
+      poses: [
+        { head: [104, 16], neck: [102, 29], hip: [100, 72], e1: [110, 47], h1: [118, 30], e2: [104, 48], h2: [114, 28], k1: [108, 95], f1: [113, 116], k2: [94, 95], f2: [88, 116] },
+        { head: [106, 16], neck: [104, 29], hip: [100, 72], e1: [125, 31], h1: [147, 30], e2: [104, 48], h2: [114, 28], k1: [108, 95], f1: [113, 116], k2: [94, 95], f2: [88, 116] },
+        { head: [104, 16], neck: [102, 29], hip: [100, 72], e1: [110, 47], h1: [118, 30], e2: [104, 48], h2: [114, 28], k1: [108, 95], f1: [113, 116], k2: [94, 95], f2: [88, 116] },
+        { head: [106, 16], neck: [104, 29], hip: [100, 72], e1: [110, 47], h1: [118, 30], e2: [125, 32], h2: [147, 31], k1: [108, 95], f1: [113, 116], k2: [94, 95], f2: [88, 116] },
+      ],
+    },
+    elev_lateral_mochila: {
+      label: 'Sube el brazo hacia el lado hasta la altura del hombro, sin inclinar el cuerpo',
+      face: 0, props: [{ t: 'floor' }, { t: 'bag', at: 'h1' }],
+      poses: [
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [91, 52], h1: [89, 72], e2: [112, 50], h2: [106, 66], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [70, 33], h1: [49, 36], e2: [112, 50], h2: [106, 66], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+      ],
+    },
+    sentadilla_talones_corporal: {
+      label: 'Talones elevados y torso recto; deja que las rodillas avancen al bajar',
+      face: 1, props: [{ t: 'floor' }],
+      poses: [
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [118, 36], h1: [139, 38], k1: [103, 95], f1: [102, 114] },
+        { head: [101, 38], neck: [100, 51], hip: [94, 93], e1: [119, 55], h1: [140, 56], k1: [117, 94], f1: [104, 114] },
+      ],
+    },
   };
 
   // ---------- Geometría ----------

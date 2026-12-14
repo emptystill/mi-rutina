@@ -596,3 +596,10 @@ select#prog-ex { margin-top: 6px; }
 .qtoggle.on { border-color: rgba(251, 191, 36, .45); background: rgba(251, 191, 36, .1); }
 .qtoggle.on i { background: linear-gradient(135deg, #fbbf24, #fb923c); }
 .qtoggle.on i::after { transform: translateX(16px); }
+
+/* Cambio de ejercicios entre ciclos */
+.badge.new { background: rgba(52, 211, 153, .14); color: var(--ok); border: 1px solid rgba(52, 211, 153, .3); animation: pop .5s var(--spring) both; }
+.next-cycle { margin-top: 8px; }
+.next-cycle summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; padding: 4px 0; }
+.next-cycle .list li { gap: 12px; }
+.next-cycle .list li span:first-child { white-space: normal; }

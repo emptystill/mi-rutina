@@ -7,7 +7,7 @@ Funciona **sin internet** una vez instalada y **tus datos se guardan solo en tu 
 ## Qué hace
 
 - **Rutina personalizada**: de 2 a 6 días, según el tiempo que tengas, tu nivel y el equipo (gimnasio, mancuernas o sin equipo).
-- **Más de 70 ejercicios** con instrucciones paso a paso y el error más común de cada uno.
+- **Más de 140 ejercicios** (todos con foto o animación propia) con instrucciones paso a paso y el error más común de cada uno.
 - **Adaptación por lesiones**: rodilla, espalda baja y hombro (quita los ejercicios de riesgo).
 - **Series, repeticiones, descanso y RIR** según tu objetivo (fuerza, músculo, perder grasa o salud).
 - **Modo Entrenar** paso a paso: un ejercicio a la vez, anotas peso y repeticiones de cada serie, el descanso arranca solo y la pantalla no se apaga.

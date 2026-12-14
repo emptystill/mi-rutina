@@ -189,6 +189,13 @@
     if (state.day >= plan.days.length) state.day = 0;
     const day = plan.days[state.day];
     const done = state.done[state.day] || [];
+    // Ejercicios que cambiaron respecto al ciclo anterior (se marcan durante la primera semana)
+    if (cycle.block > 0 && cycle.week === 1) {
+      const prevDay = getPlan({ week: 1, block: cycle.block - 1 }).days[state.day];
+      day.exercises.forEach((e) => { const pe = prevDay && prevDay.exercises.find((x) => x.slot === e.slot); e.isNew = !pe || pe.ex.id !== e.ex.id; });
+    }
+    const nextDay = getPlan({ week: 1, block: cycle.block + 1 }).days[state.day];
+    const changes = nextDay ? nextDay.exercises.map((ne) => { const ce = day.exercises.find((x) => x.slot === ne.slot); return ce && ce.ex.id !== ne.ex.id ? [ce.ex.n, ne.ex.n] : null; }).filter(Boolean) : [];
     const wu = plan.warmup;
 
     $('#tab-rutina').innerHTML = `
@@ -211,6 +218,11 @@
         <div class="weeks">${[1, 2, 3, 4].map((w) => `<span class="${w < cycle.week ? 'past' : w === cycle.week ? 'now' : ''}">S${w}</span>`).join('')}</div>
         <p class="small" style="margin-top:10px">${ph.desc}</p>
         <p class="muted small">Sesiones esta semana: <b>${cycle.doneThisWeek}/${cycle.perWeek}</b> · Ejercicios nuevos en <b>${sessionsLeftBlock}</b> ${sessionsLeftBlock === 1 ? 'sesión' : 'sesiones'}.</p>
+        <p class="muted small">Repites los mismos ejercicios 4 semanas para poder subir peso; cada semana cambian series, repeticiones e intensidad, y al terminar el ciclo cambian los ejercicios.</p>
+        ${changes.length ? `<details class="next-cycle">
+          <summary>🔮 Qué cambia en el próximo ciclo (Día ${state.day + 1})</summary>
+          <ul class="list small">${changes.map(([a, b]) => `<li><span class="muted">${esc(a)}</span><span>→ <b>${esc(b)}</b></span></li>`).join('')}</ul>
+        </details>` : ''}
         <div class="ex-actions">
           <button data-action="next-week">⏭ Pasar a semana ${cycle.week === 4 ? '1 (ciclo nuevo)' : cycle.week + 1}</button>
           <button data-action="next-block">🔀 Cambiar ejercicios ya</button>
@@ -311,7 +323,7 @@
         <div class="ex-head">
           <div class="ex-num">${i + 1}</div>
           <div>
-            ${e.role === 'principal' ? '<span class="badge star">⭐ Ejercicio principal</span>' : ''}${e.group ? `<span class="badge ss">Superserie ${e.group}</span>` : ''}
+            ${e.isNew ? '<span class="badge new">🆕 Nuevo</span>' : ''}${e.role === 'principal' ? '<span class="badge star">⭐ Ejercicio principal</span>' : ''}${e.group ? `<span class="badge ss">Superserie ${e.group}</span>` : ''}
             <div class="ex-name">${esc(x.n)}</div>
             <div class="mchips">${x.m.split(', ').map((m) => `<span class="mchip">${esc(m.charAt(0).toUpperCase() + m.slice(1))}</span>`).join('')}</div>
           </div>
