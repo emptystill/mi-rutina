@@ -226,6 +226,12 @@
           <span class="media-tag"><i class="d0"></i>Inicio<i class="d1"></i>Final</span>
         </div>`;
     }
+    if (window.FIGURES && FIGURES.has(x.id)) {
+      return `<div class="ex-media fig" data-action="media" role="img" aria-label="${esc(x.n)}: ${esc(FIGURES.label(x.id))}. Toca para pausar.">
+          ${FIGURES.render(x.id)}
+          <span class="media-tag">${esc(FIGURES.label(x.id))}</span>
+        </div>`;
+    }
     return `<div class="ex-media ph"><span class="ph-ic" aria-hidden="true">${PATTERN_ICON[pattern] || '🏋️'}</span><span class="media-tag">Toca ▶ Video para ver la técnica</span></div>`;
   }
   const videoUrl = (x) => `https://www.youtube.com/results?search_query=${encodeURIComponent(x.n + ' técnica correcta')}`;
@@ -436,7 +442,11 @@
     if (a === 'swap') {
       const k = `${getCycle().block}:${state.day}-${t.dataset.slot}`;
       state.swaps[k] = (state.swaps[k] || 0) + 1; save(); render();
-    } else if (a === 'media') t.classList.toggle('paused');
+    } else if (a === 'media') {
+      const paused = t.classList.toggle('paused');
+      const svg = t.querySelector('svg');
+      if (svg) paused ? svg.pauseAnimations() : svg.unpauseAnimations();
+    }
     else if (a === 'timer') startTimer(Number(t.dataset.sec));
     else if (a === 'timer-add') { timerEnd = Math.max(timerEnd, Date.now()) + 15000; $('#timer').classList.remove('finished'); clearInterval(timerInt); timerInt = setInterval(tick, 250); tick(); }
     else if (a === 'timer-stop') { clearInterval(timerInt); $('#timer').classList.add('hidden'); }

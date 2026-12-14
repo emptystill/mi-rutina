@@ -265,3 +265,8 @@ details.opt summary { cursor: pointer; color: var(--accent); font-size: 15px; pa
   .ex-media:not(.ph) img { position: static; aspect-ratio: 560 / 374; }
   .ex-media img.b, .ex-media i { animation: none; opacity: 1; }
 }
+
+/* Animaciones propias (ejercicios sin foto) */
+.ex-media.fig { background: linear-gradient(135deg, #252b36, #1a1e26); }
+.ex-media.fig svg { position: absolute; top: 6px; left: 6px; width: calc(100% - 12px); height: calc(100% - 40px); }
+.ex-media.fig .media-tag { right: 8px; line-height: 1.3; }

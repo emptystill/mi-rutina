@@ -17,14 +17,14 @@ def read(p):
 
 html = read('index.html')
 css = read('css/styles.css')
-js = '\n'.join(read(f'js/{f}') for f in ('exercises.js', 'logic.js', 'app.js'))
+js = '\n'.join(read(f'js/{f}') for f in ('exercises.js', 'logic.js', 'figures.js', 'app.js'))
 assert '</script' not in js.lower(), 'El JS no puede contener </script>'
 version = time.strftime('%d/%m/%Y %H:%M') + (' UTC' if os.environ.get('CI') else '')
 js = js.replace("'__VERSION__'", f"'{version}'")
 icon = 'data:image/png;base64,' + base64.b64encode((ROOT / 'icons/icon-192.png').read_bytes()).decode()
 
 html = html.replace('<link rel="stylesheet" href="css/styles.css">', f'<style>\n{css}\n</style>')
-html = re.sub(r'\s*<script src="js/exercises.js"></script>\s*<script src="js/logic.js"></script>\s*<script src="js/app.js"></script>',
+html = re.sub(r'\s*<script src="js/exercises.js"></script>\s*<script src="js/logic.js"></script>\s*<script src="js/figures.js"></script>\s*<script src="js/app.js"></script>',
               lambda m: f'\n  <script>\n{js}\n  </script>', html)
 html = html.replace('<link rel="icon" href="icons/icon-192.png">', f'<link rel="icon" href="{icon}">')
 html = html.replace('<link rel="apple-touch-icon" href="icons/icon-192.png">', f'<link rel="apple-touch-icon" href="{icon}">')
