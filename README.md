@@ -51,8 +51,15 @@ Quedará con su propio ícono, como cualquier otra app, y funciona sin conexión
 | `js/exercises.js` | Base de datos de ejercicios (puedes añadir los tuyos) |
 | `js/logic.js` | Cálculo de rutinas y nutrición |
 | `js/app.js` | Interfaz, guardado y temporizador |
+| `js/figures.js` | Animaciones propias de los ejercicios sin foto (2D de respaldo y carga del 3D) |
+| `src3d/fig3d.js` | Código de las figuras 3D (usa Three.js) |
+| `vendor/fig3d.js` | Figuras 3D ya empaquetadas (se cargan solo cuando hacen falta) |
 | `sw.js` | Funcionamiento sin conexión |
 | `build.py` | Junta todo en `publicar/` (lo ejecuta GitHub al publicar) |
+
+> Si cambias `src3d/fig3d.js`, vuelve a empaquetarlo con
+> `npx esbuild src3d/fig3d.js --bundle --format=esm --minify --target=es2020 --legal-comments=eof --outfile=vendor/fig3d.js`
+> (necesita `npm i three@0.187.0 esbuild`). Si el teléfono no admite 3D, se ven las figuras 2D.
 
 > `build.py` cambia la versión en cada publicación, así los celulares detectan la nueva automáticamente.
 

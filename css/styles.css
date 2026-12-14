@@ -269,4 +269,5 @@ details.opt summary { cursor: pointer; color: var(--accent); font-size: 15px; pa
 /* Animaciones propias (ejercicios sin foto) */
 .ex-media.fig { background: linear-gradient(135deg, #252b36, #1a1e26); }
 .ex-media.fig svg { position: absolute; top: 6px; left: 6px; width: calc(100% - 12px); height: calc(100% - 40px); }
+.ex-media.fig canvas.fig3d { position: absolute; top: 0; left: 0; width: 100%; height: calc(100% - 34px); display: block; }
 .ex-media.fig .media-tag { right: 8px; line-height: 1.3; }

@@ -260,6 +260,30 @@
     return `<svg viewBox="${viewBox(id)}" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" data-fig="${id}">${frame(id, reduced ? SEG : 0)}</svg>`;
   }
 
+  // ---------- 3D (Three.js, se descarga solo cuando hace falta) ----------
+  // Si el celular no soporta WebGL o la descarga falla, se queda la animación 2D.
+  let three = null, threeState = 'idle'; // idle → loading → ready | failed
+  function webglOK() {
+    try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
+  }
+  function load3D() {
+    if (threeState !== 'idle') return;
+    if (!webglOK()) { threeState = 'failed'; return; }
+    threeState = 'loading';
+    import('./vendor/fig3d.js')
+      .then((m) => { if (m.init()) { three = m; threeState = 'ready'; } else threeState = 'failed'; })
+      .catch(() => { threeState = 'failed'; });
+  }
+  function canvasFor(svg) {
+    let cv = svg.previousElementSibling;
+    if (cv && cv.tagName === 'CANVAS') return cv;
+    cv = document.createElement('canvas');
+    cv.className = 'fig3d';
+    svg.before(cv);
+    svg.style.visibility = 'hidden';
+    return cv;
+  }
+
   // Un único bucle anima todas las figuras visibles (unas 30 veces por segundo)
   const clock = new WeakMap();
   let last = 0, running = false;
@@ -272,6 +296,18 @@
         clock.set(svg, t);
         const r = svg.getBoundingClientRect();
         if (r.bottom < 0 || r.top > innerHeight) return; // fuera de pantalla: no se dibuja
+        load3D();
+        if (threeState === 'ready') {
+          const cv = canvasFor(svg);
+          const box = cv.getBoundingClientRect();
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          const w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
+          if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
+          try { if (three.draw(svg.dataset.fig, t, cv, API)) return; } catch (e) { threeState = 'failed'; }
+          cv.remove(); svg.style.visibility = '';
+        }
+        const old = svg.previousElementSibling;
+        if (old && old.tagName === 'CANVAS') { old.remove(); svg.style.visibility = ''; }
         svg.innerHTML = frame(svg.dataset.fig, t);
       });
     }
@@ -282,7 +318,7 @@
     running = true; requestAnimationFrame(tick);
   }
 
-  const API = { render, frame, start, viewBox, label: (id) => FIG[id] && FIG[id].label, has: (id) => !!FIG[id], ids: Object.keys(FIG), SEG };
+  const API = { render, frame, start, viewBox, poseAt: (id, t) => poseAt(FIG[id], t), data: (id) => FIG[id], label: (id) => FIG[id] && FIG[id].label, has: (id) => !!FIG[id], ids: Object.keys(FIG), SEG };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else { root.FIGURES = API; start(); }
 })(typeof window !== 'undefined' ? window : globalThis);

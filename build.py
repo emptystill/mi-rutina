@@ -36,6 +36,7 @@ if OUT.exists():
 (OUT / 'index.html').write_text(html, encoding='utf-8')
 shutil.copy(ROOT / 'manifest.json', OUT / 'manifest.json')
 shutil.copytree(ROOT / 'img', OUT / 'img')  # fotos de ejercicios (se cargan bajo demanda)
+shutil.copytree(ROOT / 'vendor', OUT / 'vendor')  # motor 3D (Three.js), se descarga solo si hace falta
 for f in ('icon-192.png', 'icon-512.png'):
     shutil.copy(ROOT / 'icons' / f, OUT / 'icons' / f)
 
@@ -43,7 +44,7 @@ for f in ('icon-192.png', 'icon-512.png'):
 # La versión cambia en cada build para que los teléfonos descarguen la nueva.
 sw = read('sw.js')
 sw = re.sub(r"const CACHE = '[^']*';", f"const CACHE = 'mirutina-{int(time.time())}';", sw)
-sw = re.sub(r"const FILES = \[[^\]]*\];", "const FILES = ['./', 'index.html', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png'];", sw)
+sw = re.sub(r"const FILES = \[[^\]]*\];", "const FILES = ['./', 'index.html', 'manifest.json', 'icons/icon-192.png', 'icons/icon-512.png', 'vendor/fig3d.js'];", sw)
 (OUT / 'sw.js').write_text(sw, encoding='utf-8')
 
 print('Listo:', OUT, '| versión', version)
