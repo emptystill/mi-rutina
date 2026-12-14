@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Mi Rutina</title>
+  <meta name="theme-color" content="#0f1115">
+  <meta name="description" content="Rutinas de gimnasio personalizadas según tu altura, peso, objetivo y equipo. Gratis y sin conexión.">
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Mi Rutina">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1 id="title">Mi Rutina</h1>
+  </header>
+
+  <main id="app">
+    <section id="tab-perfil" class="tab"></section>
+    <section id="tab-rutina" class="tab"></section>
+    <section id="tab-nutricion" class="tab"></section>
+    <section id="tab-progreso" class="tab"></section>
+  </main>
+
+  <div id="timer" class="timer hidden" role="status" aria-live="polite">
+    <span id="timer-label">Descanso</span>
+    <strong id="timer-time">0:00</strong>
+    <button data-action="timer-add" aria-label="Añadir 15 segundos">+15 s</button>
+    <button data-action="timer-stop" aria-label="Detener">✕</button>
+  </div>
+
+  <nav class="bottomnav">
+    <button data-tab="perfil"><span class="ic">👤</span>Perfil</button>
+    <button data-tab="rutina"><span class="ic">🏋️</span>Rutina</button>
+    <button data-tab="nutricion"><span class="ic">🍽️</span>Nutrición</button>
+    <button data-tab="progreso"><span class="ic">📈</span>Progreso</button>
+  </nav>
+
+  <script src="js/exercises.js"></script>
+  <script src="js/logic.js"></script>
+  <script src="js/app.js"></script>
+  <div id="update-banner" class="update hidden" role="status">
+    <span>✨ Nueva versión disponible</span>
+    <button id="update-btn">Actualizar</button>
+  </div>
+
+  <script>
+    // Registro del modo sin conexión y aviso de nuevas versiones
+    if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+      window.addEventListener('load', async () => {
+        try {
+          const hadController = !!navigator.serviceWorker.controller;
+          const reg = await navigator.serviceWorker.register('sw.js');
+          // Cuando una versión nueva toma el control, se ofrece recargar (no en la primera instalación)
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            if (hadController) document.getElementById('update-banner').classList.remove('hidden');
+          });
+          document.getElementById('update-btn').addEventListener('click', () => location.reload());
+          // Busca versiones nuevas al volver a la app y cada 30 minutos con la app abierta
+          document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+          setInterval(() => reg.update().catch(() => {}), 30 * 60 * 1000);
+        } catch { /* sin modo offline */ }
+      });
+    }
+  </script>
+</body>
+</html>

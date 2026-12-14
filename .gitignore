@@ -1,0 +1,5 @@
+# Carpeta generada por build.py (GitHub la genera al publicar)
+publicar/
+# Configuración local de Netlify (ya no se usa)
+.netlify/
+__pycache__/
