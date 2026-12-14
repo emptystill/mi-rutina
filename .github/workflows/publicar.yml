@@ -1,4 +1,5 @@
 # Cada cambio subido a la rama main genera la app (build.py) y la publica en GitHub Pages.
+# Dos etapas separadas (generar → publicar), como recomienda GitHub.
 name: Publicar app
 
 on:
@@ -13,14 +14,11 @@ permissions:
 
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
-  publicar:
+  generar:
     runs-on: ubuntu-latest
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -31,5 +29,13 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: publicar
+
+  publicar:
+    needs: generar
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
         uses: actions/deploy-pages@v4
