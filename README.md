@@ -13,6 +13,8 @@ Funciona **sin internet** una vez instalada y **tus datos se guardan solo en tu 
 - **Modo Entrenar** paso a paso: un ejercicio a la vez, anotas peso y repeticiones de cada serie, el descanso arranca solo y la pantalla no se apaga.
 - **Peso sugerido** cada sesión (doble progresión: primero más repeticiones, luego más peso; baja en semanas de descarga).
 - **Gráficas de fuerza** por ejercicio (1RM estimado), récords personales y gráfica de peso corporal.
+- **Vuelta a la calma** con estiramientos animados, y **versión rápida** del día para cuando hay poco tiempo.
+- **Racha y calendario** de entrenamientos, **medidas corporales** con gráficas y **contador diario** de agua y proteína.
 - Botón **Cambiar** para cambiar un ejercicio por una alternativa y **temporizador de descanso** con vibración.
 - **Registro del peso** que usas en cada ejercicio y de las sesiones completadas.
 - **Nutrición**: calorías, proteína, carbohidratos, grasas y agua. También IMC, rango de peso saludable, % de grasa estimado e índice cintura/altura.

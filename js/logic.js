@@ -248,7 +248,7 @@
       desc: beginner && cycle.week === 4 ? BEGINNER_W4 : PHASE_DESC[p.objetivo][w],
       deload: !beginner && cycle.week === 4,
     };
-    return { split, style: GOAL_STYLE[p.objetivo], phase, days, warmup: warmup(p), cardio: cardio(p), progression: progression(p), notes: notes(p) };
+    return { split, style: GOAL_STYLE[p.objetivo], phase, days, warmup: warmup(p), cooldown: cooldown(), cardio: cardio(p), progression: progression(p), notes: notes(p) };
   }
 
   const APPROACH = { n: 'Series de aproximación', d: '1–2 series del primer ejercicio con poco peso' };
@@ -276,6 +276,31 @@
         { id: 'puente_gluteo', n: 'Puente de glúteo', d: '10 repeticiones' },
         { id: 'gato_vaca', n: 'Gato-vaca para la columna', d: '8 repeticiones' },
         APPROACH,
+      ],
+    };
+  }
+
+  // Vuelta a la calma: estiramientos suaves al terminar (id = animación propia de figures.js)
+  function cooldown() {
+    const nino = { id: 'postura_nino', n: 'Postura del niño', d: '30–45 s respirando lento' };
+    return {
+      general: '3–5 min caminando suave para bajar las pulsaciones. Estira sin rebotes: tensión suave, nunca dolor.',
+      upper: [
+        { id: 'estiramiento_pecho', n: 'Pecho en la pared', d: '30 s por lado' },
+        { id: 'estiramiento_lateral', n: 'Estiramiento lateral', d: '20 s por lado' },
+        nino,
+      ],
+      lower: [
+        { id: 'estiramiento_cuadriceps', n: 'Cuádriceps de pie', d: '30 s por pierna' },
+        { id: 'estiramiento_isquios', n: 'Isquiotibiales sentado', d: '30 s' },
+        { id: 'estiramiento_gemelo', n: 'Gemelo en la pared', d: '30 s por pierna' },
+        nino,
+      ],
+      full: [
+        { id: 'estiramiento_cuadriceps', n: 'Cuádriceps de pie', d: '30 s por pierna' },
+        { id: 'estiramiento_isquios', n: 'Isquiotibiales sentado', d: '30 s' },
+        { id: 'estiramiento_pecho', n: 'Pecho en la pared', d: '30 s por lado' },
+        nino,
       ],
     };
   }

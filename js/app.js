@@ -149,12 +149,41 @@
   }
   function jumpToWeek(idx) { state.cycle = { startTs: Date.now(), shift: idx }; state.done = {}; state.day = 0; save(); render(); }
 
+  // ---------- Versión rápida y duración estimada ----------
+  const COMPOUND = ['sentadilla', 'bisagra', 'empuje_h', 'empuje_v', 'tiron_h', 'tiron_v', 'zancada'];
+  // Versión rápida: lo esencial del día (ejercicio principal y multiarticulares), máximo 4 ejercicios y 2–3 series.
+  function quickDay(day) {
+    const rank = (e) => (e.role === 'principal' ? 0 : COMPOUND.includes(e.pattern) ? 1 : e.pattern === 'metabolico' ? 3 : 2);
+    const keep = new Set([...day.exercises].sort((a, b) => rank(a) - rank(b) || a.slot - b.slot).slice(0, 4).map((e) => e.slot));
+    let ex = day.exercises.filter((e) => keep.has(e.slot)).map((e) => ({ ...e, sets: Math.min(e.sets, e.role === 'principal' ? 3 : 2) }));
+    ex = ex.map((e) => {
+      if (!e.group) return e;
+      const partner = ex.find((o) => o !== e && o.group && o.group[0] === e.group[0]);
+      return partner ? e : { ...e, group: null, rest: '60 s', restSec: 60 };
+    });
+    return { ...day, exercises: ex, quick: true };
+  }
+  function getPlan(cycle) {
+    const plan = generatePlan(state.profile, state.swaps, cycle);
+    if (state.quick) plan.days = plan.days.map(quickDay);
+    return plan;
+  }
+  // Minutos aproximados: unos 45 s por serie + descansos + 8 min de calentamiento
+  function estMinutes(day) {
+    const sec = day.exercises.reduce((a, e) => {
+      const work = e.pattern === 'metabolico' ? 60 : 45;
+      const rest = e.group && e.group.endsWith('1') ? 10 : e.restSec || 45;
+      return a + e.sets * (work + rest);
+    }, 0);
+    return Math.round(sec / 60 / 5) * 5 + 8;
+  }
+
   // ---------- Rutina ----------
   function renderRutina() {
     const p = state.profile;
     if (!p) { $('#tab-rutina').innerHTML = needProfile(); return; }
     const cycle = getCycle();
-    const plan = generatePlan(p, state.swaps, cycle);
+    const plan = getPlan(cycle);
     const ph = plan.phase;
     const sessionsLeftBlock = (4 - cycle.week) * cycle.perWeek + (cycle.perWeek - cycle.doneThisWeek);
     if (state.day >= plan.days.length) state.day = 0;
@@ -196,7 +225,12 @@
 
       ${(() => {
         const s = state.session, here = s && s.day === state.day, c = here ? sessionCount(day) : null;
-        return `<button class="btn start" data-action="wk-start">▶ ${here ? `Continuar entrenamiento (${c.done}/${c.total} series)` : 'Empezar entrenamiento'}</button>
+        return `<div class="quick-row">
+            <button class="qtoggle ${state.quick ? 'on' : ''}" data-action="quick" role="switch" aria-checked="${!!state.quick}"><i></i>⚡ Versión rápida</button>
+            <span class="muted small">≈ ${estMinutes(day)} min</span>
+          </div>
+          ${state.quick ? '<p class="muted small" style="margin:-4px 0 10px">Solo lo esencial del día: menos ejercicios y series. Úsala cuando vayas con prisa; lo ideal es la versión completa.</p>' : ''}
+          <button class="btn start" data-action="wk-start">▶ ${here ? `Continuar entrenamiento (${c.done}/${c.total} series)` : 'Empezar entrenamiento'}</button>
           <p class="muted small center" style="margin:6px 0 14px">${here ? '<button class="linkbtn" data-action="wk-discard">Descartar el entrenamiento en curso</button>' : 'Paso a paso: anota cada serie, descanso automático y peso sugerido.'}</p>`;
       })()}
 
@@ -209,6 +243,14 @@
       </div>
 
       ${day.exercises.map((e, i) => exerciseCard(e, i, done.includes(e.slot))).join('')}
+
+      <div class="card">
+        <details>
+          <summary><strong>🧘 Vuelta a la calma (5 min)</strong></summary>
+          <p class="muted small" style="margin-top:8px">${plan.cooldown.general}</p>
+          <div class="wu-list">${plan.cooldown[day.type].map(warmupItem).join('')}</div>
+        </details>
+      </div>
 
       <button class="btn" data-action="complete">✅ Terminar sesión (${done.length}/${day.exercises.length} hechos)</button>
 
@@ -543,7 +585,7 @@
 
   // --- Sesión guiada ---
   let wkClock = null, wakeLock = null;
-  const sessionPlan = () => generatePlan(state.profile, state.swaps, getCycle());
+  const sessionPlan = () => getPlan(getCycle());
   function sessionSets(e) {
     const s = state.session;
     if (!s.sets[e.slot]) {
@@ -674,7 +716,7 @@
   }
 
   function finishWorkout() {
-    const s = state.session, before = getCycle(), plan = generatePlan(state.profile, state.swaps, before), day = plan.days[s.day];
+    const s = state.session, before = getCycle(), plan = getPlan(before), day = plan.days[s.day];
     const cnt = sessionCount(day);
     if (cnt.done === 0 && !confirm('No has marcado ninguna serie. ¿Terminar igualmente?')) return;
     const ts = Date.now(), date = today(), prs = [];
@@ -714,6 +756,13 @@
         </div>
         ${prs.length ? `<div class="card prs"><h3>🔥 Récords de hoy</h3><ul>${prs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
         ${cycleMsg ? `<p class="center">${cycleMsg}</p>` : ''}
+        <div class="card" style="text-align:left">
+          <details>
+            <summary><strong>🧘 Ahora estira 5 minutos</strong></summary>
+            <p class="muted small" style="margin-top:8px">${plan.cooldown.general}</p>
+            <div class="wu-list">${plan.cooldown[day.type].map(warmupItem).join('')}</div>
+          </details>
+        </div>
         <button class="btn" data-action="wk-close">Listo</button>
         <button class="btn secondary" data-action="wk-progress">📈 Ver mi progreso</button>
       </div>`;
@@ -971,7 +1020,7 @@
     else if (a === 'timer-stop') { clearInterval(timerInt); $('#timer').classList.add('hidden'); }
     else if (a === 'complete') {
       const before = getCycle();
-      const plan = generatePlan(state.profile, state.swaps, before);
+      const plan = getPlan(before);
       const day = plan.days[state.day];
       const done = (state.done[state.day] || []).length;
       if (done === 0 && !confirm('No has marcado ningún ejercicio. ¿Registrar la sesión igualmente?')) return;
@@ -991,7 +1040,8 @@
       const n = nutrition(state.profile);
       if (v > 0 && a === 'water' && it.water >= Math.round(n.water / 250) * 250 && it.water - v < Math.round(n.water / 250) * 250) { toast('💧 ¡Meta de agua cumplida!'); confetti(40); }
       if (v > 0 && a === 'prot' && it.protein >= Math.round(n.protein) && it.protein - v < Math.round(n.protein)) { toast('🥩 ¡Meta de proteína cumplida!'); confetti(40); }
-    } else if (a === 'wk-start') startWorkout();
+    } else if (a === 'quick') { state.quick = !state.quick; save(); buzz(10); render(); toast(state.quick ? '⚡ Versión rápida activada' : 'Versión completa'); }
+    else if (a === 'wk-start') startWorkout();
     else if (a === 'wk-discard') { if (confirm('¿Descartar el entrenamiento en curso? Se perderán las series anotadas.')) { state.session = null; save(); render(); } }
     else if (a === 'wk-exit') { save(); closeWorkout(); toast('Progreso guardado. Puedes continuar cuando quieras.'); }
     else if (a === 'wk-set') onSetToggle(Number(t.dataset.i));

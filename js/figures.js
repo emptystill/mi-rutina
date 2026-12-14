@@ -147,6 +147,59 @@
         { head: [155, 67], neck: [140, 86], hip: [72, 87], e1: [140, 102], h1: [140, 117], k1: [72, 116], f1: [42, 116] },
       ],
     },
+    // ---------- Estiramientos (vuelta a la calma) ----------
+    estiramiento_cuadriceps: {
+      label: 'De pie, lleva el talón al glúteo con las rodillas juntas; cadera hacia delante',
+      face: 1, seg: 2, props: [{ t: 'floor' }],
+      poses: [
+        { head: [100, 16], neck: [100, 29], hip: [100, 72], e1: [93, 52], h1: [86, 77], e2: [118, 40], h2: [138, 44], k1: [99, 96], f1: [85, 77], k2: [101, 95], f2: [100, 116] },
+        { head: [101, 16], neck: [101, 29], hip: [101, 72], e1: [91, 52], h1: [82, 74], e2: [119, 40], h2: [139, 43], k1: [97, 97], f1: [82, 74], k2: [101, 95], f2: [100, 116] },
+      ],
+    },
+    estiramiento_isquios: {
+      label: 'Sentado con las piernas estiradas, inclínate desde la cadera hacia los pies',
+      face: 1, seg: 2.2, props: [{ t: 'floor' }, { t: 'mat', x1: 50, x2: 160 }],
+      poses: [
+        { head: [113, 66], neck: [105, 77], hip: [80, 111], e1: [113, 94], h1: [121, 106], k1: [104, 113], f1: [128, 113] },
+        { head: [124, 76], neck: [113, 84], hip: [80, 111], e1: [119, 97], h1: [128, 107], k1: [104, 113], f1: [128, 113] },
+      ],
+    },
+    estiramiento_gemelo: {
+      label: 'Manos en la pared, pierna de atrás estirada y talón apoyado en el suelo',
+      face: 1, seg: 2, props: [{ t: 'floor' }, { t: 'wall', x: 164, side: 'r' }],
+      poses: [
+        { head: [140, 30], neck: [134, 42], hip: [114, 76], e1: [148, 56], h1: [161, 40], k1: [134, 96], f1: [140, 116], k2: [99, 96], f2: [84, 116] },
+        { head: [144, 32], neck: [138, 44], hip: [118, 78], e1: [151, 58], h1: [161, 40], k1: [137, 97], f1: [140, 116], k2: [101, 97], f2: [84, 116] },
+      ],
+    },
+    estiramiento_pecho: {
+      label: 'Antebrazo apoyado en la pared a la altura del hombro; gira el pecho hacia fuera',
+      face: 1, seg: 2, props: [{ t: 'floor' }, { t: 'wall', x: 76 }],
+      poses: [
+        { head: [101, 16], neck: [100, 29], hip: [100, 72], e1: [80, 32], h1: [80, 11], e2: [102, 51], h2: [104, 72], k1: [108, 94], f1: [114, 116], k2: [96, 95], f2: [90, 116] },
+        { head: [107, 17], neck: [105, 30], hip: [102, 72], e1: [80, 32], h1: [80, 11], e2: [107, 52], h2: [108, 73], k1: [110, 94], f1: [114, 116], k2: [97, 95], f2: [90, 116] },
+      ],
+    },
+    estiramiento_lateral: {
+      label: 'Brazos arriba, inclínate hacia un lado sin girar el tronco; luego al otro',
+      face: 0, seg: 1.4, props: [{ t: 'floor' }],
+      poses: [
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [92, 10], h1: [96, -10], e2: [108, 10], h2: [104, -10], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [112, 20], neck: [108, 32], hip: [100, 73], e1: [100, 11], h1: [108, -8], e2: [118, 14], h2: [118, -6], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [112, 20], neck: [108, 32], hip: [100, 73], e1: [100, 11], h1: [108, -8], e2: [118, 14], h2: [118, -6], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [100, 18], neck: [100, 31], hip: [100, 73], e1: [92, 10], h1: [96, -10], e2: [108, 10], h2: [104, -10], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [88, 20], neck: [92, 32], hip: [100, 73], e1: [82, 14], h1: [82, -6], e2: [100, 11], h2: [92, -8], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+        { head: [88, 20], neck: [92, 32], hip: [100, 73], e1: [82, 14], h1: [82, -6], e2: [100, 11], h2: [92, -8], k1: [96, 96], f1: [95, 116], k2: [104, 96], f2: [105, 116] },
+      ],
+    },
+    postura_nino: {
+      label: 'De rodillas, siéntate sobre los talones y estira los brazos al frente; respira lento',
+      face: 1, seg: 2.4, props: [{ t: 'floor' }, { t: 'mat', x1: 50, x2: 176 }],
+      poses: [
+        { head: [128, 109], neck: [116, 105], hip: [76, 103], e1: [138, 113], h1: [160, 115], k1: [96, 114], f1: [70, 115] },
+        { head: [129, 106], neck: [117, 101], hip: [78, 98], e1: [139, 111], h1: [160, 115], k1: [96, 114], f1: [70, 115] },
+      ],
+    },
   };
 
   // ---------- Geometría ----------
