@@ -337,7 +337,7 @@
           ${e.rir != null ? `<span>RIR <b>${e.rir}</b></span>` : ''}
         </div>
         ${lastLine(x)}
-        ${showLoad ? `<div class="load"><label for="load-${x.id}">Peso usado (kg)</label><input id="load-${x.id}" type="number" inputmode="decimal" step="0.5" min="0" data-action="load" data-id="${x.id}" value="${esc(load)}" placeholder="—"></div>` : ''}
+        ${showLoad ? `<div class="load"><label for="load-${x.id}">Peso usado (${x.eq === 'mancuernas' ? 'kg por mancuerna' : 'kg en total'})</label><input id="load-${x.id}" type="number" inputmode="decimal" step="0.5" min="0" data-action="load" data-id="${x.id}" value="${esc(load)}" placeholder="—"></div>` : ''}
         <details>
           <summary>Cómo hacerlo</summary>
           <ol>${x.how.map((s) => `<li>${esc(s)}</li>`).join('')}</ol>
@@ -527,6 +527,8 @@
   // ---------- Registro de series, sugerencias y modo "Entrenar" ----------
   // state.log[ejercicio] = [{ ts, date, sets: [{ kg, reps }] }]   (solo series hechas)
   // state.session = { day, startTs, idx, sets: { hueco: [{ kg, reps, done }] } }  (entrenamiento en curso)
+  // Cómo se anota el peso: mancuernas = peso de cada una; barra o máquina = total
+  const loadHint = (x) => (x.eq === 'mancuernas' ? 'Anota el peso de <b>cada mancuerna</b> (si usas dos de 10 kg, pon 10).' : 'Anota el peso <b>total</b>: barra + discos, o lo que marque la máquina.');
   const kindOf = (e) => (e.pattern === 'metabolico' ? 'rounds' : / s$/.test(e.reps) ? 'time' : 'reps');
   const hasLoad = (e) => e.ex.eq !== 'corporal' && kindOf(e) !== 'rounds';
   const repRange = (reps) => { const m = String(reps).match(/(\d+)(?:–(\d+))?/); return m ? [Number(m[1]), Number(m[2] || m[1])] : [0, 0]; };
@@ -668,11 +670,12 @@
         </div>
         ${partner ? `<p class="note-ss">🔁 Superserie: haz una serie de este y pasa a <b>${esc(partner.ex.n)}</b> sin descansar; descansa después de los dos.</p>` : ''}
         <div class="sug ${sug.up ? 'up' : ''}">💡 ${sug.text}</div>
+        ${load ? `<p class="muted small load-hint">⚖️ ${loadHint(x)}</p>` : ''}
         <div class="sets">
           ${sets.map((st, i) => `
             <div class="set-row ${st.done ? 'done' : ''}">
               <span class="set-n">${kind === 'rounds' ? 'Ronda' : 'Serie'} ${i + 1}</span>
-              ${load ? `<label class="set-in"><input type="number" inputmode="decimal" step="0.5" min="0" data-wk="kg" data-i="${i}" value="${st.kg === '' ? '' : st.kg}" placeholder="—" aria-label="Kilos serie ${i + 1}"><small>kg</small></label>` : ''}
+              ${load ? `<label class="set-in"><input type="number" inputmode="decimal" step="0.5" min="0" data-wk="kg" data-i="${i}" value="${st.kg === '' ? '' : st.kg}" placeholder="—" aria-label="Kilos serie ${i + 1}${x.eq === 'mancuernas' ? ' (cada mancuerna)' : ''}"><small>${x.eq === 'mancuernas' ? 'kg c/u' : 'kg'}</small></label>` : ''}
               ${kind === 'rounds' ? `<span class="muted small set-fill">${esc(e.reps)}</span>` : `<label class="set-in"><input type="number" inputmode="numeric" step="1" min="0" data-wk="reps" data-i="${i}" value="${st.reps === '' ? '' : st.reps}" placeholder="—" aria-label="${unit} serie ${i + 1}"><small>${unit}</small></label>`}
               <button class="set-ok" data-action="wk-set" data-i="${i}" aria-label="${st.done ? 'Desmarcar' : 'Marcar'} serie ${i + 1}">${st.done ? '✓' : '○'}</button>
             </div>`).join('')}

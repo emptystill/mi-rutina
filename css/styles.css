@@ -603,3 +603,4 @@ select#prog-ex { margin-top: 6px; }
 .next-cycle summary { cursor: pointer; color: var(--accent); font-size: 14px; font-weight: 600; padding: 4px 0; }
 .next-cycle .list li { gap: 12px; }
 .next-cycle .list li span:first-child { white-space: normal; }
+.load-hint { margin: -6px 0 10px; }
