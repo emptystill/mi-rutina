@@ -230,3 +230,38 @@ details.opt summary { cursor: pointer; color: var(--accent); font-size: 15px; pa
 /* Superseries: las dos tarjetas del par quedan unidas */
 .ex.ss-first { margin-bottom: 0; border-bottom-left-radius: 0; border-bottom-right-radius: 0; border-left: 3px solid #60a5fa; }
 .ex.ss-second { border-top-left-radius: 0; border-top-right-radius: 0; border-top: 1px dashed var(--border); border-left: 3px solid #60a5fa; }
+
+/* Imágenes de ejercicios: alterna entre posición inicial y final */
+.mchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.mchip { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); color: var(--muted); border: 1px solid var(--border); }
+.ex-media {
+  position: relative; aspect-ratio: 560 / 374; margin: 12px 0 4px;
+  border-radius: 12px; overflow: hidden; background: var(--surface-2); cursor: pointer;
+}
+.ex-media img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.ex-media img.b, .ex-media .d1 { animation: ex-swap 1.6s ease-in-out infinite alternate; }
+.ex-media .d0 { animation: ex-swap-rev 1.6s ease-in-out infinite alternate; }
+.ex-media.paused img.b, .ex-media.paused i { animation-play-state: paused; }
+@keyframes ex-swap { 0%, 40% { opacity: 0; } 60%, 100% { opacity: 1; } }
+@keyframes ex-swap-rev { 0%, 40% { opacity: 1; } 60%, 100% { opacity: .3; } }
+.media-tag {
+  position: absolute; left: 8px; bottom: 8px; display: flex; align-items: center; gap: 6px;
+  font-size: 11px; font-weight: 600; color: #fff; background: rgba(0, 0, 0, .6);
+  padding: 4px 10px; border-radius: 999px; backdrop-filter: blur(4px);
+}
+.media-tag i { width: 7px; height: 7px; border-radius: 50%; background: var(--accent); display: inline-block; }
+.media-tag i.d1 { margin-left: 6px; }
+.ex-media.ph { display: grid; place-items: center; cursor: default; background: linear-gradient(135deg, #252b36, #1a1e26); }
+.ph-ic { font-size: 56px; filter: saturate(.8); }
+.ex.done .ex-media { filter: grayscale(1); }
+.btn-link {
+  flex: 1; display: grid; place-items: center; padding: 10px; border-radius: 10px; font-size: 14px;
+  background: var(--surface-2); color: var(--text); border: 1px solid var(--border); text-decoration: none;
+}
+.disclaimer a { color: var(--muted); }
+/* Sin animaciones: muestra las dos posiciones lado a lado */
+@media (prefers-reduced-motion: reduce) {
+  .ex-media:not(.ph) { display: grid; grid-template-columns: 1fr 1fr; aspect-ratio: auto; }
+  .ex-media:not(.ph) img { position: static; aspect-ratio: 560 / 374; }
+  .ex-media img.b, .ex-media i { animation: none; opacity: 1; }
+}

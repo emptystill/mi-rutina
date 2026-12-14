@@ -212,8 +212,23 @@
         <p><b>${plan.style.name}.</b> ${plan.style.why}</p>
         <p>${plan.split.why}</p>
         <p class="muted small">Semana tipo: ${plan.days.map((d) => `<b>${d.weekday}</b> ${esc(d.name)}`).join(' · ')}. Los demás días son de descanso o cardio suave. Puedes mover los días, pero intenta no entrenar el mismo grupo muscular dos días seguidos.</p>
-      </div>`;
+      </div>
+      <p class="disclaimer">Fotos de ejercicios: <a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">free-exercise-db</a> (dominio público).</p>`;
   }
+
+  // ---------- Imágenes de ejercicios ----------
+  const PATTERN_ICON = { empuje_h: '🏋️', pecho_aisl: '🏋️', empuje_v: '🙌', tiron_h: '🚣', tiron_v: '🧗', sentadilla: '🦵', cuad_aisl: '🦵', femoral: '🦵', bisagra: '🍑', zancada: '🚶', gemelos: '🦶', hombro_lat: '💪', hombro_post: '💪', biceps: '💪', triceps: '💪', core: '🧘', metabolico: '🔥', acarreo: '🧳' };
+  function exerciseMedia(x, pattern) {
+    if (x.img) {
+      return `<div class="ex-media" data-action="media" role="img" aria-label="${esc(x.n)}: posición inicial y final. Toca para pausar.">
+          <img src="img/ex/${x.id}-0.webp" alt="" loading="lazy" decoding="async" width="560" height="374">
+          <img class="b" src="img/ex/${x.id}-1.webp" alt="" loading="lazy" decoding="async" width="560" height="374">
+          <span class="media-tag"><i class="d0"></i>Inicio<i class="d1"></i>Final</span>
+        </div>`;
+    }
+    return `<div class="ex-media ph"><span class="ph-ic" aria-hidden="true">${PATTERN_ICON[pattern] || '🏋️'}</span><span class="media-tag">Toca ▶ Video para ver la técnica</span></div>`;
+  }
+  const videoUrl = (x) => `https://www.youtube.com/results?search_query=${encodeURIComponent(x.n + ' técnica correcta')}`;
 
   function exerciseCard(e, i, isDone) {
     const x = e.ex;
@@ -225,10 +240,12 @@
           <div class="ex-num">${i + 1}</div>
           <div>
             ${e.role === 'principal' ? '<span class="badge star">⭐ Ejercicio principal</span>' : ''}${e.group ? `<span class="badge ss">Superserie ${e.group}</span>` : ''}
-            <div class="ex-name">${esc(x.n)}</div><div class="ex-m">${esc(x.m)}</div>
+            <div class="ex-name">${esc(x.n)}</div>
+            <div class="mchips">${x.m.split(', ').map((m) => `<span class="mchip">${esc(m.charAt(0).toUpperCase() + m.slice(1))}</span>`).join('')}</div>
           </div>
           <label class="check" aria-label="Marcar como hecho"><input type="checkbox" data-action="done" data-slot="${e.slot}" ${isDone ? 'checked' : ''}></label>
         </div>
+        ${exerciseMedia(x, e.pattern)}
         <div class="scheme">
           <span><b>${e.sets}</b> ${e.unit}</span>
           <span>${x.time || e.pattern === 'metabolico' ? `<b>${e.reps}</b>` : e.reps.endsWith(' por lado') ? `<b>${e.reps.replace(' por lado', '')}</b> reps por lado` : `<b>${e.reps}</b> reps`}</span>
@@ -243,6 +260,7 @@
         </details>
         <div class="ex-actions">
           <button data-action="swap" data-slot="${e.slot}" ${e.alternatives < 2 ? 'disabled' : ''}>🔄 Cambiar</button>
+          <a class="btn-link" href="${videoUrl(x)}" target="_blank" rel="noopener">▶ Video</a>
           <button data-action="timer" data-sec="${e.restSec}">⏱ Descanso</button>
         </div>
       </div>`;
@@ -418,7 +436,8 @@
     if (a === 'swap') {
       const k = `${getCycle().block}:${state.day}-${t.dataset.slot}`;
       state.swaps[k] = (state.swaps[k] || 0) + 1; save(); render();
-    } else if (a === 'timer') startTimer(Number(t.dataset.sec));
+    } else if (a === 'media') t.classList.toggle('paused');
+    else if (a === 'timer') startTimer(Number(t.dataset.sec));
     else if (a === 'timer-add') { timerEnd = Math.max(timerEnd, Date.now()) + 15000; $('#timer').classList.remove('finished'); clearInterval(timerInt); timerInt = setInterval(tick, 250); tick(); }
     else if (a === 'timer-stop') { clearInterval(timerInt); $('#timer').classList.add('hidden'); }
     else if (a === 'complete') {

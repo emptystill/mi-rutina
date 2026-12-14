@@ -304,6 +304,11 @@
     ],
   };
 
+  // Ejercicios con fotos (inicio y final) en img/ex/<id>-0.webp y <id>-1.webp.
+  // Fotos: free-exercise-db (https://github.com/yuhonas/free-exercise-db), dominio público.
+  const WITH_IMG = new Set(['aperturas','bici_intervalos','cruce_poleas','curl_barra','curl_deslizante','curl_femoral','curl_mancuernas','curl_martillo','curl_polea','dead_bug','dominadas','dominadas_asistidas','dominadas_negativas','dominadas_supinas','elev_lateral_polea','elev_laterales','elev_laterales_botellas','elevacion_piernas','elevacion_talones','ext_polea','extension_cuad','face_pull','flexiones','flexiones_diamante','flexiones_inclinadas','flexiones_pausa','fondos_banco','fondos_paralelas','gemelos_mancuerna','gemelos_maquina','hip_thrust','hip_thrust_mancuerna','jalon','kb_swing','mountain_climbers','nordico','pajaros','pallof','paseo_granjero','paseo_mochilas','patada_triceps','peck_deck','peso_muerto','peso_muerto_rumano','plancha','plancha_lateral','pmr_mancuernas','pmr_una_pierna','prensa','press_banca','press_frances','press_hombro_mancuernas','press_hombro_maquina','press_inclinado_mancuernas','press_mancuernas','press_maquina','press_militar','puente_gluteo','puente_una_pierna','pullover','remo_barra','remo_invertido','remo_mancuerna','remo_pecho_apoyado','remo_polea','rueda','sentadilla_barra','sentadilla_caja','sentadilla_corporal','sentadilla_goblet','sentadilla_talones','step_up','zancada_caminando','zancada_inversa']);
+  Object.values(E).flat().forEach((e) => { e.img = WITH_IMG.has(e.id); });
+
   if (typeof module !== 'undefined' && module.exports) module.exports = E;
   else root.EXERCISES = E;
 })(typeof window !== 'undefined' ? window : globalThis);

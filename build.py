@@ -35,6 +35,7 @@ if OUT.exists():
 (OUT / 'icons').mkdir(parents=True)
 (OUT / 'index.html').write_text(html, encoding='utf-8')
 shutil.copy(ROOT / 'manifest.json', OUT / 'manifest.json')
+shutil.copytree(ROOT / 'img', OUT / 'img')  # fotos de ejercicios (se cargan bajo demanda)
 for f in ('icon-192.png', 'icon-512.png'):
     shutil.copy(ROOT / 'icons' / f, OUT / 'icons' / f)
 
