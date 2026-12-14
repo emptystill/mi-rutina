@@ -49,6 +49,7 @@
     const titles = { perfil: 'Tu perfil', rutina: 'Tu rutina', nutricion: 'Nutrición y cuerpo', progreso: 'Tu progreso' };
     $('#title').textContent = titles[state.tab];
     ({ perfil: renderPerfil, rutina: renderRutina, nutricion: renderNutricion, progreso: renderProgreso })[state.tab]();
+    checkMedals();
     if (state.tab === 'nutricion') animateRings();
   }
 
@@ -699,6 +700,7 @@
     $('#tab-progreso').innerHTML = `
       ${backupReminder()}
       ${calendarCard()}
+      ${weekCard()}
 
       <div class="card">
         <h3>Registrar peso de hoy</h3>
@@ -726,6 +728,9 @@
 
       <h2>📸 Fotos de progreso</h2>
       ${photosCard()}
+
+      <h2>🏅 Medallas</h2>
+      ${medalsCard()}
 
       <h2>Historial de peso</h2>
       <div class="card">${w.length ? `<ul class="list">${[...w].reverse().slice(0, 20).map((x, i, arr) => {
@@ -810,6 +815,22 @@
     }
     const best = Math.max(...atWork.map((s) => s.reps));
     return { kg: work, reps: Math.min(hi, best + (kind === 'reps' ? 1 : 0)), text: `${lastTxt} Mantén <b>${kgFmt(work)} kg</b> y suma una repetición por serie hasta llegar a ${hi}${kind === 'time' ? ' s' : ''}.` };
+  }
+
+  // ---------- Calculadora de discos (ejercicios con barra) ----------
+  const isBarbell = (x) => x.eq === 'gym' && /\bbarra\b/.test(x.n) && !/barra baja|dominad/i.test(x.n);
+  const PLATES = [25, 20, 15, 10, 5, 2.5, 1.25];
+  function platesHtml(kg) {
+    const bar = state.barKg || 20;
+    const barBtn = `<button class="bar-btn" data-action="bar-kg">barra de ${bar} kg ▾</button>`;
+    kg = Number(kg);
+    if (!(kg > 0)) return `<span>🏋️ Anota el peso total y te digo qué discos poner en cada lado.</span> ${barBtn}`;
+    if (kg <= bar) return `<span>🏋️ ${kgFmt(kg)} kg: ${kg === bar ? 'solo la barra, sin discos' : 'menos que la barra sola'}.</span> ${barBtn}`;
+    let side = (kg - bar) / 2; const out = [];
+    PLATES.forEach((pl) => { while (side >= pl - 1e-9) { out.push(pl); side -= pl; } });
+    const rest = Math.round(side * 2 * 100) / 100;
+    const chips = out.map((pl) => `<i class="pl p${String(pl).replace('.', '_')}">${String(pl).replace('.', ',')}</i>`).join('');
+    return `<span>🏋️ Para <b>${kgFmt(kg)} kg</b>, en <b>cada lado</b>:</span><div class="pl-row">${chips}</div>${rest > 0 ? `<span class="muted small">Sobran ${kgFmt(rest)} kg que no salen con discos normales: usa ${kgFmt(kg - rest)} kg.</span>` : ''} ${barBtn}`;
   }
 
   function lastLine(x) {
@@ -903,6 +924,7 @@
             </div>`).join('')}
           <button class="wk-add" data-action="wk-addset">+ Añadir serie</button>
         </div>
+        ${isBarbell(x) ? `<div class="plates" id="plates">${platesHtml((sets.find((q) => !q.done) || sets[sets.length - 1] || {}).kg)}</div>` : ''}
         <details>
           <summary>Cómo hacerlo</summary>
           <ol>${x.how.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
@@ -1127,6 +1149,71 @@
     }
     return { streak, best: Math.max(best, streak), thisWeek, goal };
   }
+  // Resumen de una semana (lunes a domingo)
+  function weekStats(mon) {
+    const a = mon.getTime(), b = a + 7 * 86400000, inW = (d) => { const t = new Date(d + 'T12:00:00').getTime(); return t >= a && t < b; };
+    const hs = state.history.filter((h) => inW(h.date));
+    let prs = 0;
+    Object.values(state.log || {}).forEach((hist) => {
+      let best = 0;
+      hist.forEach((h) => { const m = Math.max(0, ...h.sets.map((x) => x.kg || 0)); if (inW(h.date) && best > 0 && m > best) prs++; best = Math.max(best, m); });
+    });
+    const ws = state.weights.filter((w) => w.date < isoOf(new Date(b)));
+    const wEnd = ws.length ? ws[ws.length - 1] : null, wStart = [...ws].reverse().find((w) => new Date(w.date + 'T12:00:00').getTime() < a);
+    return { n: hs.length, sets: hs.reduce((x, h) => x + (h.sets || 0), 0), vol: hs.reduce((x, h) => x + (h.volume || 0), 0), min: hs.reduce((x, h) => x + (h.min || 0), 0), prs, dw: wEnd && wStart && inW(wEnd.date) ? wEnd.kg - wStart.kg : null };
+  }
+  function weekCard() {
+    if (!state.history.length) return '';
+    const goal = state.profile ? state.profile.dias : 3, mon = mondayOf(new Date()), prev = new Date(mon); prev.setDate(prev.getDate() - 7);
+    const cur = weekStats(mon), last = weekStats(prev);
+    const col = (w, title) => `<div class="wk-col"><div class="k">${title}</div>
+      <div class="wk-big">${w.n}<small> / ${goal} sesiones</small></div>
+      <ul>
+        <li><span>Series</span><b>${w.sets || '—'}</b></li>
+        <li><span>Peso movido</span><b>${w.vol ? (w.vol >= 1000 ? fmt(w.vol / 1000, 1) + ' t' : fmt(w.vol) + ' kg') : '—'}</b></li>
+        <li><span>Tiempo</span><b>${w.min ? (w.min >= 60 ? `${Math.floor(w.min / 60)} h ${w.min % 60} min` : `${w.min} min`) : '—'}</b></li>
+        <li><span>Récords</span><b>${w.prs ? '🔥 ' + w.prs : '—'}</b></li>
+        <li><span>Peso corporal</span><b>${w.dw == null ? '—' : (w.dw > 0 ? '+' : '') + fmt(w.dw, 1) + ' kg'}</b></li>
+      </ul></div>`;
+    const msg = last.n >= goal ? '✅ La semana pasada cumpliste todas tus sesiones. ¡Sigue así!' : last.n ? `La semana pasada hiciste ${last.n} de ${goal} sesiones. Esta semana puedes completarlas.` : '';
+    return `<div class="card week-sum"><h3>📊 Resumen semanal</h3><div class="wk-cols">${col(last, 'Semana pasada')}${col(cur, 'Esta semana')}</div>${msg ? `<p class="small muted" style="margin-top:8px">${msg}</p>` : ''}</div>`;
+  }
+
+  // Medallas: se calculan con tus datos; las nuevas se celebran una vez
+  function medalList() {
+    const sessions = state.history.length, best = streakInfo().best;
+    const vol = state.history.reduce((x, h) => x + (h.volume || 0), 0) / 1000;
+    const ups = Object.values(state.log || {}).filter((h) => h.length > 1 && Math.max(...h[h.length - 1].sets.map((x) => x.kg || 0)) > Math.max(...h[0].sets.map((x) => x.kg || 0))).length;
+    const cycles = state.profile ? Math.floor(getCycle().idx / 4) : 0;
+    return [
+      ['s1', '🎯', 'Primer entrenamiento', sessions, 1], ['s10', '💪', '10 entrenamientos', sessions, 10], ['s25', '🔥', '25 entrenamientos', sessions, 25], ['s50', '⚡', '50 entrenamientos', sessions, 50], ['s100', '👑', '100 entrenamientos', sessions, 100],
+      ['w2', '📅', '2 semanas cumpliendo', best, 2], ['w4', '🗓️', '4 semanas seguidas', best, 4], ['w8', '🏆', '8 semanas seguidas', best, 8], ['w12', '💎', '12 semanas seguidas', best, 12],
+      ['c1', '🔄', 'Primer ciclo completo', cycles, 1], ['c3', '🌀', '3 ciclos completos', cycles, 3],
+      ['u5', '📈', 'Subiste peso en 5 ejercicios', ups, 5], ['u15', '🚀', 'Subiste peso en 15 ejercicios', ups, 15],
+      ['t10', '🏋️', '10 toneladas movidas', vol, 10], ['t50', '🦾', '50 toneladas movidas', vol, 50], ['t100', '🐘', '100 toneladas movidas', vol, 100],
+      ['ph', '📸', 'Primera foto de progreso', photos.length, 1], ['me', '📏', 'Primeras medidas', (state.measures || []).length, 1], ['bk', '💾', 'Primera copia de seguridad', state.lastBackup ? 1 : 0, 1],
+    ].map(([id, ic, name, cur, goal]) => ({ id, ic, name, cur, goal, ok: cur >= goal }));
+  }
+  function checkMedals() {
+    if (!state.profile) return;
+    const got = medalList().filter((m) => m.ok);
+    if (!state.medals) { state.medals = got.map((m) => m.id); save(); return; } // primera vez: sin celebrar las ya conseguidas
+    const fresh = got.filter((m) => !state.medals.includes(m.id));
+    if (!fresh.length) return;
+    state.medals.push(...fresh.map((m) => m.id)); save();
+    setTimeout(() => { toast(`🏅 ¡Nueva medalla! ${fresh.map((m) => m.ic + ' ' + m.name).join(' · ')}`); confetti(60); buzz(30); }, 600);
+  }
+  function medalsCard() {
+    const list = medalList(), n = list.filter((m) => m.ok).length;
+    return `<div class="card medals">
+      <p class="muted small" style="margin:0 0 10px">${n} de ${list.length} conseguidas</p>
+      <div class="md-grid">${list.map((m) => `<div class="md ${m.ok ? 'ok' : ''}" title="${m.name}">
+        <span class="md-ic">${m.ic}</span><span class="md-n">${m.name}</span>
+        ${m.ok ? '' : `<span class="md-bar"><i style="width:${Math.min(100, Math.round((m.cur / m.goal) * 100))}%"></i></span>`}
+      </div>`).join('')}</div>
+    </div>`;
+  }
+
   function calendarCard() {
     const s = streakInfo();
     const now = new Date(), base = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
@@ -1288,7 +1375,7 @@
         save(); toast(`🎯 Objetivo cambiado: ${LABELS.objetivo[t.dataset.goal]}`); render(); window.scrollTo(0, 0);
       }
     }
-    else if (a === 'old-finish') { openWorkout(); finishWorkout(); }
+    else if (a === 'old-finish') { openWorkout(); finishWorkout(); checkMedals(); }
     else if (a === 'old-reg') registerMarks(Number(t.dataset.pday));
     else if (a === 'old-drop') { if (confirm('¿Descartar las marcas de esa sesión? No contará como entrenada.')) { const d = Number(t.dataset.pday); state.done[d] = []; delete state.doneTs[d]; save(); render(); } }
     else if (a === 'break-ok') { state.breakAck = Math.max(0, ...state.history.map((h) => h.ts || 0)); save(); render(); }
@@ -1301,7 +1388,7 @@
     else if (a === 'wk-addset') {
       const e = sessionPlan().days[state.session.day].exercises[state.session.idx], sets = sessionSets(e), l = sets[sets.length - 1];
       sets.push({ kg: l ? l.kg : '', reps: l ? l.reps : '', done: false }); save(); renderWorkout(false);
-    } else if (a === 'wk-finish') finishWorkout();
+    } else if (a === 'wk-finish') { finishWorkout(); checkMedals(); }
     else if (a === 'wk-close') { closeWorkout(); window.scrollTo(0, 0); }
     else if (a === 'wk-progress') { closeWorkout(); setTab('progreso'); }
     else if (a === 'next-week') {
@@ -1312,7 +1399,11 @@
       if (confirm('¿Empezar un ciclo nuevo ahora? Cambiarán los ejercicios y volverás a la semana 1.')) { jumpToWeek((c.block + 1) * 4); toast('🔀 Ejercicios nuevos. ¡A por ello!'); }
     } else if (a === 'export') exportBackup();
     else if (a === 'backup-later') { state.backupSnooze = Date.now(); save(); render(); }
-    else if (a === 'veg') { state.veg = !state.veg; save(); render(); }
+    else if (a === 'bar-kg') {
+      state.barKg = { 20: 15, 15: 10, 10: 20 }[state.barKg || 20]; save();
+      const s2 = state.session, pl = $('#plates');
+      if (s2 && pl) { const e2 = sessionPlan().days[s2.day].exercises[s2.idx], ss = sessionSets(e2); pl.innerHTML = platesHtml((ss.find((q) => !q.done) || ss[ss.length - 1] || {}).kg); }
+    } else if (a === 'veg') { state.veg = !state.veg; save(); render(); }
     else if (a === 'menu-next') { state.menuShift = (state.menuShift || 0) + 1; save(); render(); }
     else if (a === 'photo-pose') { state.photoPose = t.dataset.pose; save(); render(); }
     else if (a === 'photo-open') openPhoto(Number(t.dataset.id));
@@ -1364,6 +1455,7 @@
     sets[i][t.dataset.wk] = v;
     // Un peso nuevo se copia a las series siguientes aún no hechas
     if (t.dataset.wk === 'kg') sets.forEach((st, j) => { if (j > i && !st.done) { st.kg = v; const inp = document.querySelector(`[data-wk="kg"][data-i="${j}"]`); if (inp) inp.value = v; } });
+    const pl = $('#plates'); if (pl && t.dataset.wk === 'kg') pl.innerHTML = platesHtml(v);
     save();
   });
 
