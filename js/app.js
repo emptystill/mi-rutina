@@ -18,6 +18,9 @@
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const fmt = (n, d = 0) => Number(n).toLocaleString('es', { maximumFractionDigits: d, minimumFractionDigits: d });
   const today = () => { const d = new Date(); return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const tsIso = (ts) => { const d = new Date(ts); return new Date(ts - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+  const dayStart = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+  const daysSince = (ts) => Math.floor((dayStart() - new Date(ts).setHours(0, 0, 0, 0)) / 86400000);
   const fmtDate = (iso) => new Date(iso + 'T12:00:00').toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric' });
 
   function toast(msg) {
@@ -178,6 +181,56 @@
     return Math.round(sec / 60 / 5) * 5 + 8;
   }
 
+  // ---------- Sesiones sin registrar y vuelta tras una pausa ----------
+  function pendingMarks() {
+    const out = [], ts = state.doneTs || {};
+    Object.entries(state.done || {}).forEach(([d, arr]) => { if (arr && arr.length && ts[d] && ts[d] < dayStart()) out.push({ day: Number(d), n: arr.length, ts: ts[d] }); });
+    return out;
+  }
+  function pauseCards(plan) {
+    let html = '';
+    const s = state.session;
+    if (s && (s.lastTs || s.startTs) < dayStart()) {
+      const d = plan.days[s.day];
+      html += `<div class="card notice">
+        <h3>⏸️ Entrenamiento sin terminar</h3>
+        <p class="small">Empezaste ${d ? `<b>${esc(d.name)}</b>` : 'un entrenamiento'} el ${fmtDate(tsIso(s.lastTs || s.startTs))} y no tocaste <b>Terminar</b>. ¿Lo registro con esa fecha?</p>
+        <div class="row-btns"><button class="btn" data-action="old-finish">✅ Registrar sesión</button><button class="btn secondary" data-action="wk-discard">Descartar</button></div>
+      </div>`;
+    }
+    pendingMarks().forEach((m) => {
+      const d = plan.days[m.day];
+      html += `<div class="card notice">
+        <h3>📝 Sesión sin registrar</h3>
+        <p class="small">El ${fmtDate(tsIso(m.ts))} marcaste <b>${m.n}</b> ${m.n === 1 ? 'ejercicio' : 'ejercicios'} de ${d ? `<b>${esc(d.name)}</b>` : `el Día ${m.day + 1}`} pero no tocaste <b>Terminar</b>. Si la registras, contará para avanzar de semana.</p>
+        <div class="row-btns"><button class="btn" data-action="old-reg" data-pday="${m.day}">✅ Registrar sesión</button><button class="btn secondary" data-action="old-drop" data-pday="${m.day}">Descartar</button></div>
+      </div>`;
+    });
+    const last = Math.max(0, ...state.history.map((h) => h.ts || 0));
+    const gap = last ? daysSince(last) : 0;
+    if (gap >= 10 && state.breakAck !== last && !html) {
+      const c = getCycle(), long = gap >= 21;
+      html += `<div class="card notice welcome">
+        <h3>👋 ¡Bienvenido de vuelta!</h3>
+        <p class="small">Llevas <b>${gap} días</b> sin entrenar. No pasa nada: tu plan te ha esperado y sigues en la semana ${c.week} del ciclo ${c.block + 1}.</p>
+        <p class="small">${long ? 'Tras una pausa larga, lo mejor es volver a empezar el ciclo desde la semana 1 y usar algo menos de peso (≈20 % menos) la primera semana.' : 'Esta primera sesión usa algo menos de peso (≈10 % menos) y no llegues al fallo. En 1–2 sesiones estarás como antes.'} Los pesos sugeridos ya lo tienen en cuenta.</p>
+        <div class="row-btns">${long && c.week > 1 ? '<button class="btn" data-action="break-reset">↺ Reiniciar semana 1</button>' : ''}<button class="btn ${long && c.week > 1 ? 'secondary' : ''}" data-action="break-ok">Entendido</button></div>
+      </div>`;
+    }
+    return html;
+  }
+  function registerMarks(d) {
+    const before = getCycle(), plan = getPlan(before), day = plan.days[d], ts = state.doneTs[d];
+    state.history.push({ date: tsIso(ts), ts, name: day ? day.name : `Día ${d + 1}`, done: (state.done[d] || []).length, total: day ? day.exercises.length : 0, week: before.week, block: before.block });
+    state.history.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+    state.done[d] = []; delete state.doneTs[d];
+    if (state.day === d) state.day = (d + 1) % plan.days.length;
+    save();
+    const after = getCycle();
+    toast(after.block !== before.block ? `🎉 ¡Ciclo ${before.block + 1} completado! Tus ejercicios han cambiado.` : after.week !== before.week ? `✅ ¡Semana ${before.week} completada!` : '¡Sesión registrada! 💪');
+    render();
+  }
+
   // ---------- Rutina ----------
   function renderRutina() {
     const p = state.profile;
@@ -199,6 +252,7 @@
     const wu = plan.warmup;
 
     $('#tab-rutina').innerHTML = `
+      ${pauseCards(plan, cycle)}
       <div class="card hero">
         <h3>${p.nombre ? esc(p.nombre) + ', este' : 'Este'} es tu plan</h3>
         <p class="muted">${plan.split.name}</p>
@@ -569,6 +623,11 @@
     if (!work) return { kg: '', reps: goal, text: `${lastTxt} Anota el peso que uses hoy.` };
     const atWork = last.sets.filter((s) => s.kg === work);
     const step = e.ex.eq === 'mancuernas' ? 1 : 2.5;
+    const gap = last.ts ? daysSince(last.ts) : 0;
+    if (gap > 14) {
+      const kg = roundTo(work * (gap > 28 ? 0.8 : 0.9), step);
+      return { kg, reps: lo, text: `${lastTxt} Llevas <b>${gap} días</b> sin hacer este ejercicio: <b>empieza con ${kgFmt(kg)} kg</b> y sube en las próximas sesiones si te sientes bien.` };
+    }
     if (deload) {
       const kg = roundTo(work * 0.9, step);
       return { kg, reps: lo, text: `${lastTxt} Semana de descarga: baja a unos ${kgFmt(kg)} kg y termina cada serie con energía de sobra.` };
@@ -711,7 +770,7 @@
     if (st.done) { st.done = false; save(); return renderWorkout(false); }
     if (kind !== 'rounds' && !(Number(st.reps) > 0)) return toast(kind === 'time' ? 'Anota los segundos' : 'Anota las repeticiones');
     if (hasLoad(e) && st.kg === '') return toast('Anota el peso (pon 0 si fue sin peso)');
-    st.done = true; buzz(18);
+    st.done = true; s.lastTs = Date.now(); buzz(18);
     if (hasLoad(e) && Number(st.kg) > 0) state.loads[e.ex.id] = Number(st.kg);
     const allDone = sets.every((x) => x.done);
     if (allDone) { const d = new Set(state.done[s.day] || []); d.add(e.slot); state.done[s.day] = [...d]; }
@@ -734,7 +793,8 @@
     const s = state.session, before = getCycle(), plan = getPlan(before), day = plan.days[s.day];
     const cnt = sessionCount(day);
     if (cnt.done === 0 && !confirm('No has marcado ninguna serie. ¿Terminar igualmente?')) return;
-    const ts = Date.now(), date = today(), prs = [];
+    const old = (s.lastTs || s.startTs) < dayStart();
+    const ts = old ? Math.max(s.lastTs || 0, s.startTs) : Date.now(), date = tsIso(ts), prs = [];
     let volume = 0;
     day.exercises.forEach((e) => {
       const done = (s.sets[e.slot] || []).filter((x) => x.done).map((x) => ({ kg: hasLoad(e) ? Number(x.kg) || 0 : 0, reps: Number(x.reps) || 0 }));
@@ -1041,6 +1101,7 @@
       if (done === 0 && !confirm('No has marcado ningún ejercicio. ¿Registrar la sesión igualmente?')) return;
       state.history.push({ date: today(), ts: Date.now(), name: day.name, done, total: day.exercises.length, week: before.week, block: before.block });
       state.done[state.day] = [];
+      if (state.doneTs) delete state.doneTs[state.day];
       state.day = (state.day + 1) % plan.days.length;
       save();
       const after = getCycle();
@@ -1057,6 +1118,11 @@
       if (v > 0 && a === 'prot' && it.protein >= Math.round(n.protein) && it.protein - v < Math.round(n.protein)) { toast('🥩 ¡Meta de proteína cumplida!'); confetti(40); }
     } else if (a === 'quick') { state.quick = !state.quick; save(); buzz(10); render(); toast(state.quick ? '⚡ Versión rápida activada' : 'Versión completa'); }
     else if (a === 'wk-start') startWorkout();
+    else if (a === 'old-finish') { openWorkout(); finishWorkout(); }
+    else if (a === 'old-reg') registerMarks(Number(t.dataset.pday));
+    else if (a === 'old-drop') { if (confirm('¿Descartar las marcas de esa sesión? No contará como entrenada.')) { const d = Number(t.dataset.pday); state.done[d] = []; delete state.doneTs[d]; save(); render(); } }
+    else if (a === 'break-ok') { state.breakAck = Math.max(0, ...state.history.map((h) => h.ts || 0)); save(); render(); }
+    else if (a === 'break-reset') { if (confirm('¿Volver a la semana 1 de este ciclo? Mantienes los mismos ejercicios.')) { state.breakAck = Math.max(0, ...state.history.map((h) => h.ts || 0)); const c = getCycle(); jumpToWeek(c.block * 4); toast('↺ De vuelta a la semana 1. ¡Con calma!'); } }
     else if (a === 'wk-discard') { if (confirm('¿Descartar el entrenamiento en curso? Se perderán las series anotadas.')) { state.session = null; save(); render(); } }
     else if (a === 'wk-exit') { save(); closeWorkout(); toast('Progreso guardado. Puedes continuar cuando quieras.'); }
     else if (a === 'wk-set') onSetToggle(Number(t.dataset.i));
@@ -1092,7 +1158,7 @@
       const slot = Number(t.dataset.slot);
       const arr = new Set(state.done[state.day] || []);
       t.checked ? arr.add(slot) : arr.delete(slot);
-      if (t.checked) buzz(15);
+      if (t.checked) { buzz(15); (state.doneTs || (state.doneTs = {}))[state.day] = Date.now(); }
       state.done[state.day] = [...arr]; save(); render();
     } else if (t.dataset.action === 'meas-sel') { state.measSel = t.value; save(); render(); } else if (t.dataset.action === 'prog-ex') { state.progEx = t.value; save(); render(); } else if (t.dataset.action === 'load') {
       const v = parseFloat(t.value);
