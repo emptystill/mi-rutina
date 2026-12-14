@@ -384,6 +384,46 @@
     return { value: bf, label: c };
   }
 
+  // Objetivo recomendado según las medidas: % de grasa (lo mejor), cintura/altura o, si no hay más, el IMC.
+  function recommendGoal(p) {
+    if (!p || !p.altura || !p.peso || !p.sexo) return null;
+    const h = p.altura / 100, bmi = p.peso / (h * h), bf = bodyFat(p), whtr = p.cintura ? p.cintura / p.altura : null;
+    const man = p.sexo === 'hombre', f1 = (x) => x.toFixed(1).replace('.', ',');
+    let goal, basis, why, sure = true;
+    if (bmi < 18.5) {
+      goal = 'musculo'; basis = 'IMC';
+      why = `Tu IMC es ${f1(bmi)}: estás por debajo del peso saludable. Perder peso no te conviene; lo que más te beneficia es ganar músculo comiendo un poco más.`;
+    } else if (bf) {
+      const v = bf.value, hi = man ? 20 : 30, lo = man ? 15 : 23;
+      basis = '% de grasa'; goal = v >= hi ? 'grasa' : v >= lo ? 'recomp' : 'musculo';
+      why = `Tu grasa corporal estimada es del ${Math.round(v)} %. ` + (goal === 'grasa'
+        ? `Por encima del ${hi} % lo más eficaz es bajar grasa primero, manteniendo el músculo con pesas. Cuando bajes de un ${hi - 2} % podrás pasar a ganar músculo.`
+        : goal === 'recomp'
+          ? `Estás en un rango intermedio (${lo}–${hi} %): puedes ganar músculo y perder algo de grasa a la vez comiendo en mantenimiento.`
+          : `Estás por debajo del ${lo} %: tienes margen para ganar músculo comiendo un poco por encima de tu gasto sin acumular mucha grasa.`);
+    } else if (whtr) {
+      basis = 'cintura'; goal = whtr >= 0.53 ? 'grasa' : whtr >= 0.47 ? 'recomp' : 'musculo';
+      why = `Tu cintura equivale a ${whtr.toFixed(2).replace('.', ',')} veces tu altura (${String(p.cintura).replace('.', ',')} cm). ` + (goal === 'grasa'
+        ? 'A partir de 0,53 suele haber grasa abdominal de más: lo prioritario es reducirla. Te conviene perder grasa.'
+        : goal === 'recomp'
+          ? 'Estás en un rango intermedio: puedes ganar músculo y perder algo de grasa a la vez comiendo en mantenimiento.'
+          : 'Tienes poca grasa abdominal: tienes margen para ganar músculo.') + ' Añade también el cuello (y la cadera si eres mujer) para estimar tu % de grasa y afinar más.';
+    } else {
+      basis = 'IMC'; sure = false;
+      goal = bmi >= 27.5 ? 'grasa' : bmi >= 22.5 ? 'recomp' : 'musculo';
+      why = `Tu IMC es ${f1(bmi)}. ` + (goal === 'grasa'
+        ? 'Lo más probable es que te convenga perder grasa primero.'
+        : goal === 'recomp'
+          ? 'Estás en la zona media: lo más probable es que te convenga ganar músculo y perder algo de grasa a la vez, comiendo en mantenimiento.'
+          : 'Lo más probable es que te convenga ganar músculo.') + ' El IMC no distingue músculo de grasa: <b>mide tu cintura y cuello</b> para una recomendación más fiable.';
+    }
+    const target = goal === 'recomp' ? 'musculo' : goal;
+    const title = goal === 'grasa' ? 'Perder grasa' : goal === 'recomp' ? 'Recomposición (ganar músculo y perder grasa a la vez)' : 'Ganar músculo';
+    // ¿El objetivo elegido va en contra? Fuerza y salud son compatibles salvo que sobre bastante grasa.
+    const conflict = !!p.objetivo && p.objetivo !== target && !(goal !== 'grasa' && ['fuerza', 'salud'].includes(p.objetivo)) && !(goal === 'recomp' && p.objetivo === 'grasa' && (bf ? bf.value >= (man ? 18 : 27) : bmi >= 25));
+    return { goal, target, title, why, basis, sure, conflict };
+  }
+
   function nutrition(p) {
     const h = p.altura / 100;
     const bmi = p.peso / (h * h);
@@ -399,6 +439,8 @@
     let adj = { grasa: -0.2, musculo: 0.1, fuerza: 0.05, salud: 0 }[p.objetivo] || 0;
     if (p.objetivo === 'grasa' && bmi < 18.5) { adj = 0.05; warnings.push('Tu IMC indica bajo peso: no te recomendamos un déficit calórico. Te proponemos un ligero superávit para ganar fuerza y músculo.'); }
     if (p.objetivo === 'grasa' && bmi < 21) warnings.push('Ya estás en un peso bajo-normal: en lugar de bajar de peso, considera una "recomposición" (comer en mantenimiento y entrenar fuerza).');
+    const rec = recommendGoal(p);
+    if (p.objetivo === 'musculo' && rec && rec.goal !== 'musculo' && bmi < 27) { adj = rec.goal === 'recomp' && p.nivel !== 'principiante' ? 0.05 : 0; warnings.push(rec.goal === 'recomp' ? 'Según tus medidas estás en zona de "recomposición": comiendo en mantenimiento (o muy poco por encima) ganarás músculo y perderás algo de grasa a la vez.' : 'Según tus medidas te sobra algo de grasa: para ganar músculo no hace falta comer de más. Te dejamos las calorías en mantenimiento.'); }
     if (p.objetivo === 'musculo' && bmi >= 27) { adj = 0; warnings.push('Con tu IMC actual puedes ganar músculo comiendo en mantenimiento o con un leve déficit ("recomposición"), sin necesidad de superávit.'); }
     const floor = p.sexo === 'hombre' ? 1500 : 1200;
     const target = Math.max(tdee * (1 + adj), Math.min(bmr, tdee), floor);
@@ -417,7 +459,7 @@
     return { bmi, cat, healthyMin, healthyMax, bmr, tdee, factor, target, protein, protPerKg, refWeight, fat, carbs, water, bf, whtr, warnings, weeklyChange: weeklyText, adj };
   }
 
-  const API = { generatePlan, nutrition, LABELS, SPLITS, candidates };
+  const API = { generatePlan, nutrition, recommendGoal, LABELS, SPLITS, candidates };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.GymLogic = API;
 })(typeof window !== 'undefined' ? window : globalThis);

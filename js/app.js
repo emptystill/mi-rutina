@@ -1,5 +1,5 @@
 (function () {
-  const { generatePlan, nutrition, LABELS } = window.GymLogic;
+  const { generatePlan, nutrition, recommendGoal, LABELS } = window.GymLogic;
   const KEY = 'mirutina_v1';
   const APP_VERSION = '__VERSION__'; // build.py pone aquí la fecha y hora de publicación
 
@@ -81,6 +81,7 @@
             <div class="field"><label for="cadera">Cadera (cm)</label><input id="cadera" name="cadera" type="number" inputmode="decimal" step="0.1" value="${p.cadera ?? ''}"></div>
           </div>
         </details>
+        <div id="goal-rec"></div>
         <div class="field"><span class="label">Objetivo principal</span>${seg('objetivo', [['grasa', 'Perder grasa'], ['musculo', 'Ganar músculo'], ['fuerza', 'Ganar fuerza'], ['salud', 'Salud general']], p.objetivo)}</div>
         <div class="field"><span class="label">Experiencia entrenando</span>${seg('nivel', [['principiante', 'Menos de 6 meses'], ['intermedio', '6 meses – 2 años'], ['avanzado', 'Más de 2 años']], p.nivel)}</div>
         <div class="field"><span class="label">Días por semana</span>${seg('dias', [[2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], p.dias)}</div>
@@ -99,6 +100,27 @@
         <button class="btn" type="submit">${state.profile ? 'Actualizar mi plan' : 'Crear mi plan'}</button>
       </form>
       <p class="disclaimer">Esta app da recomendaciones generales y no sustituye a un médico, nutricionista o entrenador. Si tienes una condición médica, consulta antes de empezar.<br><br>Versión ${APP_VERSION}</p>`;
+    updateGoalRec();
+  }
+
+  function goalRecCard(r, objetivo, where) {
+    if (!r) return '';
+    const ok = objetivo === r.target || (!r.conflict && objetivo);
+    const btn = where === 'form' ? `<button type="button" class="btn secondary" data-action="use-goal" data-goal="${r.target}">Elegir «${LABELS.objetivo[r.target]}»</button>`
+      : `<button class="btn secondary" data-action="set-goal" data-goal="${r.target}">Cambiar mi objetivo a «${LABELS.objetivo[r.target]}»</button>`;
+    return `<div class="card goal-rec ${r.goal} ${ok ? 'match' : ''}">
+      <div class="k">🎯 Objetivo recomendado según tus medidas${r.sure ? '' : ' (orientativo)'}</div>
+      <div class="v">${r.title}</div>
+      <p class="small">${r.why}</p>
+      ${r.goal === 'recomp' ? '<p class="small muted">En la app: elige <b>Ganar músculo</b> y te ajustamos las calorías a mantenimiento.</p>' : ''}
+      ${ok ? `<p class="small ok-line">✓ ${objetivo === r.target ? 'Tu objetivo coincide con la recomendación.' : 'Tu objetivo es compatible con la recomendación.'}</p>` : objetivo ? `<p class="small warn-line">⚠️ Has elegido «${LABELS.objetivo[objetivo]}». Puedes mantenerlo, pero según tus medidas te iría mejor «${LABELS.objetivo[r.target]}».</p>${btn}` : btn}
+    </div>`;
+  }
+  function updateGoalRec() {
+    const form = $('#profile-form'), box = $('#goal-rec');
+    if (!form || !box) return;
+    const p = readProfile(form);
+    box.innerHTML = goalRecCard(recommendGoal(p), p.objetivo, 'form');
   }
 
   function readProfile(form) {
@@ -451,7 +473,9 @@
     const pct = (g, kcal) => Math.round((g * kcal / n.target) * 100);
     const adjText = n.adj < 0 ? `un déficit del ${Math.round(-n.adj * 100)}%` : n.adj > 0 ? `un superávit del ${Math.round(n.adj * 100)}%` : 'mantenimiento';
 
+    const rec = recommendGoal(p);
     $('#tab-nutricion').innerHTML = `
+      ${rec && rec.conflict ? goalRecCard(rec, p.objetivo, 'nutri') : ''}
       ${n.warnings.length ? `<div class="card note"><ul>${n.warnings.map((w) => `<li>${w}</li>`).join('')}</ul></div>` : ''}
 
       ${intakeCard(n)}
@@ -1118,6 +1142,13 @@
       if (v > 0 && a === 'prot' && it.protein >= Math.round(n.protein) && it.protein - v < Math.round(n.protein)) { toast('🥩 ¡Meta de proteína cumplida!'); confetti(40); }
     } else if (a === 'quick') { state.quick = !state.quick; save(); buzz(10); render(); toast(state.quick ? '⚡ Versión rápida activada' : 'Versión completa'); }
     else if (a === 'wk-start') startWorkout();
+    else if (a === 'use-goal') { const r = document.querySelector(`#profile-form input[name=objetivo][value="${t.dataset.goal}"]`); if (r) { r.checked = true; updateGoalRec(); } }
+    else if (a === 'set-goal') {
+      if (confirm(`¿Cambiar tu objetivo a «${LABELS.objetivo[t.dataset.goal]}»? Tu rutina y tus calorías se adaptarán y el ciclo empezará de nuevo en la semana 1.`)) {
+        state.profile.objetivo = t.dataset.goal; state.swaps = {}; state.done = {}; state.day = 0; state.cycle = { startTs: Date.now(), shift: 0 };
+        save(); toast(`🎯 Objetivo cambiado: ${LABELS.objetivo[t.dataset.goal]}`); render(); window.scrollTo(0, 0);
+      }
+    }
     else if (a === 'old-finish') { openWorkout(); finishWorkout(); }
     else if (a === 'old-reg') registerMarks(Number(t.dataset.pday));
     else if (a === 'old-drop') { if (confirm('¿Descartar las marcas de esa sesión? No contará como entrenada.')) { const d = Number(t.dataset.pday); state.done[d] = []; delete state.doneTs[d]; save(); render(); } }
@@ -1176,6 +1207,7 @@
   // Series del modo Entrenar: se guardan al escribir (sin redibujar, para no perder el toque en ✓)
   document.addEventListener('input', (ev) => {
     const t = ev.target;
+    if (t.form && t.form.id === 'profile-form') updateGoalRec();
     if (!t.dataset.wk || !state.session) return;
     const e = sessionPlan().days[state.session.day].exercises[state.session.idx], sets = sessionSets(e), i = Number(t.dataset.i);
     const v = t.value === '' ? '' : Number(t.value);
