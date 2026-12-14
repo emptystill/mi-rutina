@@ -218,7 +218,7 @@
         <div class="weeks">${[1, 2, 3, 4].map((w) => `<span class="${w < cycle.week ? 'past' : w === cycle.week ? 'now' : ''}">S${w}</span>`).join('')}</div>
         <p class="small" style="margin-top:10px">${ph.desc}</p>
         <p class="muted small">Sesiones esta semana: <b>${cycle.doneThisWeek}/${cycle.perWeek}</b> · Ejercicios nuevos en <b>${sessionsLeftBlock}</b> ${sessionsLeftBlock === 1 ? 'sesión' : 'sesiones'}.</p>
-        <p class="muted small">Repites los mismos ejercicios 4 semanas para poder subir peso; cada semana cambian series, repeticiones e intensidad, y al terminar el ciclo cambian los ejercicios.</p>
+        <p class="muted small">Repites los mismos ejercicios 4 semanas para poder subir peso; cada semana cambian series, repeticiones e intensidad, y al terminar el ciclo cambian los ejercicios.${p.objetivo === 'fuerza' ? ' En fuerza, los ejercicios básicos (sentadilla, press, remo, peso muerto…) se mantienen 2 ciclos (8 semanas) para que puedas progresar en ellos; los demás cambian cada ciclo.' : ''}</p>
         ${changes.length ? `<details class="next-cycle">
           <summary>🔮 Qué cambia en el próximo ciclo (Día ${state.day + 1})</summary>
           <ul class="list small">${changes.map(([a, b]) => `<li><span class="muted">${esc(a)}</span><span>→ <b>${esc(b)}</b></span></li>`).join('')}</ul>
