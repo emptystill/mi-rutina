@@ -1,5 +1,5 @@
 (function () {
-  const { generatePlan, nutrition, recommendGoal, LABELS } = window.GymLogic;
+  const { generatePlan, nutrition, recommendGoal, mealPlan, LABELS } = window.GymLogic;
   const KEY = 'mirutina_v1';
   const APP_VERSION = '__VERSION__'; // build.py pone aquí la fecha y hora de publicación
 
@@ -507,6 +507,9 @@
         </details>
       </div>
 
+      <h2>🍽️ Ideas de comidas</h2>
+      ${menuCard(n)}
+
       <div class="stats">
         <div class="stat"><div class="k">Agua al día</div><div class="v">${fmt(n.water / 1000, 1)} <small>L</small></div><div class="k">Más si hace calor o sudas mucho</div></div>
         <div class="stat"><div class="k">Metabolismo basal</div><div class="v">${fmt(Math.round(n.bmr))} <small>kcal</small></div><div class="k">Lo que gastas en reposo</div></div>
@@ -538,6 +541,142 @@
       <p class="disclaimer">Proteína de los alimentos: valores aproximados.<br>Si tienes diabetes, enfermedad renal, estás embarazada o tienes antecedentes de trastornos alimentarios, consulta con un profesional antes de seguir un plan de calorías.</p>`;
   }
 
+  // ---------- Ideas de comidas ----------
+  function menuCard(n) {
+    const dayIdx = Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 86400000);
+    const m = mealPlan(n.target, n.protein, { veg: !!state.veg, seed: dayIdx + (state.menuShift || 0) });
+    const dk = m.k - n.target, dp = m.p - n.protein;
+    const tip = dk < -n.target * 0.06 ? `Te faltan unas ${fmt(Math.round(-dk / 10) * 10)} kcal: añade un puñado de frutos secos, un plátano o algo más de arroz.`
+      : dk > n.target * 0.06 ? `Se pasa unas ${fmt(Math.round(dk / 10) * 10)} kcal: reduce un poco el pan, el arroz o el aceite.` : '';
+    const ptip = dp < -n.protein * 0.1 ? `Te faltan unos ${Math.round(-dp)} g de proteína: añade un yogur griego o un batido de proteína.` : '';
+    return `<div class="card menu">
+      <div class="quick-row">
+        <button class="qtoggle ${state.veg ? 'on' : ''}" data-action="veg" role="switch" aria-checked="${!!state.veg}"><i></i>🌱 Vegetariano</button>
+        <button class="linkbtn" data-action="menu-next">🔄 Otro menú</button>
+      </div>
+      <p class="muted small" style="margin:2px 0 10px">Un ejemplo de día que cuadra con tus <b>${fmt(Math.round(n.target / 10) * 10)} kcal</b> y <b>${fmt(n.protein)} g de proteína</b>. Cambia cada día; puedes repetir el que más te guste.</p>
+      ${m.meals.map((x) => `<details class="meal">
+        <summary><span class="meal-ic">${x.icon}</span><span class="meal-t"><small>${x.label}</small>${esc(x.name)}</span><span class="meal-k">${fmt(Math.round(x.k / 10) * 10)} kcal<small>${Math.round(x.p)} g prot.</small></span></summary>
+        <ul class="list small">${x.items.map((i) => `<li><span>${esc(i.name)}</span><span><b>${i.text}</b></span></li>`).join('')}</ul>
+      </details>`).join('')}
+      <div class="menu-tot"><span>Total del día</span><b>${fmt(Math.round(m.k / 10) * 10)} kcal · ${Math.round(m.p)} g prot. · ${Math.round(m.c)} g hidr. · ${Math.round(m.f)} g grasa</b></div>
+      ${tip || ptip ? `<p class="small warn-line">💡 ${[tip, ptip].filter(Boolean).join(' ')}</p>` : ''}
+      <p class="muted small">Pesos de arroz, pasta, legumbres y carnes: ya cocinados. Puedes cambiar un alimento por otro parecido (pollo por pavo, arroz por papa…). Verduras: todas las que quieras.</p>
+    </div>`;
+  }
+
+  // ---------- Fotos de progreso (se guardan en el teléfono, en IndexedDB) ----------
+  const PhotoDB = {
+    open() {
+      if (!this.p) this.p = new Promise((res, rej) => { const r = indexedDB.open('mirutina_fotos', 1); r.onupgradeneeded = () => r.result.createObjectStore('fotos', { keyPath: 'id' }); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+      return this.p;
+    },
+    async run(mode, fn) { const db = await this.open(); return new Promise((res, rej) => { const tx = db.transaction('fotos', mode); const req = fn(tx.objectStore('fotos')); tx.oncomplete = () => res(req && req.result); tx.onerror = () => rej(tx.error); }); },
+    all() { return this.run('readonly', (st) => st.getAll()); },
+    put(x) { return this.run('readwrite', (st) => st.put(x)); },
+    del(id) { return this.run('readwrite', (st) => st.delete(id)); },
+    clear() { return this.run('readwrite', (st) => st.clear()); },
+  };
+  let photos = [];
+  const loadPhotos = () => PhotoDB.all().then((list) => { photos = (list || []).sort((a, b) => a.date.localeCompare(b.date) || a.id - b.id); if (state.tab === 'progreso') render(); }).catch(() => {});
+  loadPhotos();
+  const POSES = [['frente', 'Frente'], ['lado', 'Lado'], ['espalda', 'Espalda']];
+  const weightAt = (date) => { let w = null; state.weights.forEach((x) => { if (x.date <= date) w = x.kg; }); return w; };
+
+  function shrinkImage(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), img = new Image();
+      img.onload = () => {
+        const max = 1080, sc = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+        const c = document.createElement('canvas'); c.width = Math.round(img.naturalWidth * sc); c.height = Math.round(img.naturalHeight * sc);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url); res(c.toDataURL('image/jpeg', 0.8));
+      };
+      img.onerror = () => { URL.revokeObjectURL(url); rej(new Error('img')); };
+      img.src = url;
+    });
+  }
+
+  function photosCard() {
+    const pose = state.photoPose || 'frente';
+    const list = photos.filter((x) => x.pose === pose);
+    const cmp = state.photoCmp && state.photoCmp[pose] ? state.photoCmp[pose] : [];
+    const a = list.find((x) => x.id === cmp[0]) || list[0], b = list.find((x) => x.id === cmp[1]) || list[list.length - 1];
+    const opt = (sel) => list.map((x) => `<option value="${x.id}" ${x === sel ? 'selected' : ''}>${fmtDate(x.date)}</option>`).join('');
+    const side = (x, which) => { const w = weightAt(x.date); return `<figure><img src="${x.data}" alt="Foto del ${fmtDate(x.date)}" data-action="photo-open" data-id="${x.id}"><figcaption><select data-action="photo-cmp" data-which="${which}" aria-label="${which ? 'Después' : 'Antes'}">${opt(x)}</select>${w ? `<small>${fmt(w, 1)} kg</small>` : ''}</figcaption></figure>`; };
+    let cmpHtml = '';
+    if (list.length >= 2 && a && b) {
+      const days = Math.round((new Date(b.date) - new Date(a.date)) / 86400000), wa = weightAt(a.date), wb = weightAt(b.date);
+      cmpHtml = `<div class="ph-cmp">${side(a, 0)}${side(b, 1)}</div>
+        <p class="small center muted">${days > 0 ? `${days} días de diferencia` : 'Mismo día'}${wa && wb && wa !== wb ? ` · ${wb > wa ? '+' : ''}${fmt(wb - wa, 1)} kg` : ''}</p>`;
+    }
+    return `<div class="card photos">
+      <div class="seg pose-seg">${POSES.map(([v, l]) => `<button class="${v === pose ? 'on' : ''}" data-action="photo-pose" data-pose="${v}">${l}${photos.some((x) => x.pose === v) ? ` <small>${photos.filter((x) => x.pose === v).length}</small>` : ''}</button>`).join('')}</div>
+      ${cmpHtml || (list.length === 1 ? `<div class="ph-cmp one">${side(list[0], 0)}</div><p class="small center muted">Añade otra foto dentro de 2–4 semanas para compararlas.</p>` : '<p class="muted small" style="margin:6px 0 10px">Aún no tienes fotos de este ángulo. Una foto cada 2–4 semanas muestra cambios que la báscula no ve.</p>')}
+      <label class="btn">📷 Añadir foto (${POSES.find((x) => x[0] === pose)[1].toLowerCase()})<input type="file" accept="image/*" data-action="photo-add" hidden></label>
+      ${list.length > 2 ? `<div class="ph-grid">${[...list].reverse().map((x) => `<img src="${x.data}" alt="Foto del ${fmtDate(x.date)}" data-action="photo-open" data-id="${x.id}" loading="lazy">`).join('')}</div>` : ''}
+      <p class="muted small" style="margin-top:10px">Consejo: misma luz, misma hora (por la mañana), misma ropa y misma distancia. Las fotos se quedan solo en tu teléfono y se incluyen en la copia de seguridad.</p>
+    </div>`;
+  }
+  function openPhoto(id) {
+    const x = photos.find((p) => p.id === id); if (!x) return;
+    const w = weightAt(x.date), v = document.createElement('div');
+    v.className = 'photo-view'; v.innerHTML = `<img src="${x.data}" alt=""><div class="pv-bar"><span>${fmtDate(x.date)} · ${POSES.find((q) => q[0] === x.pose)[1]}${w ? ` · ${fmt(w, 1)} kg` : ''}</span><button class="linkbtn" data-action="photo-del" data-id="${x.id}">🗑️ Borrar</button><button class="btn" data-action="photo-close">Cerrar</button></div>`;
+    document.body.appendChild(v);
+  }
+
+  // ---------- Copia de seguridad ----------
+  function backupCard() {
+    const lb = state.lastBackup;
+    return `<div class="card backup">
+      <h3>💾 Copia de seguridad</h3>
+      <p class="small">Tus datos (perfil, entrenamientos, pesos, medidas y fotos) se guardan <b>solo en este teléfono</b>. Si lo cambias o se borran los datos del navegador, se pierden.</p>
+      <p class="small">Guarda una copia en <b>Google Drive</b>, en tu correo o envíatela por <b>WhatsApp</b>. Para recuperarla, abre la app en el teléfono nuevo y toca <b>Restaurar copia</b>.</p>
+      <p class="small ${lb ? 'ok-line' : 'warn-line'}">${lb ? `✓ Última copia: ${fmtDate(tsIso(lb))}` : '⚠️ Aún no has hecho ninguna copia.'}</p>
+      <button class="btn" data-action="export">💾 Guardar copia</button>
+      <label class="btn secondary" style="text-align:center">📂 Restaurar copia<input type="file" accept=".json,application/json,text/plain" data-action="import" hidden></label>
+    </div>`;
+  }
+  function backupReminder() {
+    const lb = state.lastBackup || 0, days = lb ? daysSince(lb) : null;
+    if (state.history.length < 3 || (days !== null && days < 30) || (state.backupSnooze && daysSince(state.backupSnooze) < 14)) return '';
+    return `<div class="card notice">
+      <h3>💾 Haz una copia de seguridad</h3>
+      <p class="small">${lb ? `Tu última copia es de hace ${days} días.` : `Llevas ${state.history.length} entrenamientos registrados y aún no tienes copia.`} Si cambias de teléfono o se borran los datos, la necesitarás para no perder tu progreso.</p>
+      <div class="row-btns"><button class="btn" data-action="export">💾 Guardar copia</button><button class="btn secondary" data-action="backup-later">Más tarde</button></div>
+    </div>`;
+  }
+  async function exportBackup() {
+    const data = { app: 'mi-rutina', version: 2, created: new Date().toISOString(), state, photos };
+    const name = `mi-rutina-copia-${today()}.json`, json = JSON.stringify(data);
+    const file = new File([json], name, { type: 'application/json' });
+    let ok = false;
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: 'Copia de Mi Rutina' }); ok = true; } catch (err) { if (err && err.name === 'AbortError') return; }
+    }
+    if (!ok) {
+      const url = URL.createObjectURL(file);
+      const link = Object.assign(document.createElement('a'), { href: url, download: name });
+      document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    }
+    state.lastBackup = Date.now(); state.backupSnooze = null; save();
+    toast('💾 Copia guardada'); render();
+  }
+  async function importBackup(file) {
+    let data;
+    try { data = JSON.parse(await file.text()); } catch { return toast('El archivo no es una copia válida'); }
+    const st = data && data.app === 'mi-rutina' ? data.state : data;
+    if (!st || typeof st !== 'object' || !('profile' in st)) return toast('El archivo no es una copia válida');
+    const ph = (data.app === 'mi-rutina' && Array.isArray(data.photos)) ? data.photos : null;
+    const when = data.created ? fmtDate(data.created.slice(0, 10)) : null;
+    if (!confirm(`¿Restaurar esta copia${when ? ` del ${when}` : ''}? Tiene ${(st.history || []).length} entrenamientos${ph ? ` y ${ph.length} fotos` : ''}. Reemplazará los datos actuales de este teléfono.`)) return;
+    state = Object.assign(defaults(), st); state.lastBackup = state.lastBackup || Date.now(); save();
+    if (ph) { try { await PhotoDB.clear(); for (const x of ph) await PhotoDB.put(x); } catch { toast('No se pudieron restaurar las fotos'); } }
+    await loadPhotos();
+    toast('✅ Copia restaurada'); setTab(state.profile ? 'rutina' : 'perfil');
+  }
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+
   // ---------- Progreso ----------
   function logWeight(kg, notify = true) {
     if (!kg) return;
@@ -558,6 +697,7 @@
     const perWeek = state.profile ? state.profile.dias : 0;
 
     $('#tab-progreso').innerHTML = `
+      ${backupReminder()}
       ${calendarCard()}
 
       <div class="card">
@@ -584,6 +724,9 @@
       <h2>📏 Medidas</h2>
       ${measuresCard()}
 
+      <h2>📸 Fotos de progreso</h2>
+      ${photosCard()}
+
       <h2>Historial de peso</h2>
       <div class="card">${w.length ? `<ul class="list">${[...w].reverse().slice(0, 20).map((x, i, arr) => {
         const prev = arr[i + 1]; const d = prev ? x.kg - prev.kg : null;
@@ -594,12 +737,8 @@
       <div class="card">${state.history.length ? `<ul class="list">${[...state.history].reverse().slice(0, 15).map((h) => `<li><span>${fmtDate(h.date)}</span><span class="muted">${esc(h.name)} · ${h.sets ? `${h.sets} series${h.min ? ` · ${h.min} min` : ''}` : `${h.done}/${h.total}`}${h.week ? ` · C${h.block + 1}S${h.week}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Cuando termines tu primera sesión aparecerá aquí.</p>'}</div>
 
       <h2>Tus datos</h2>
-      <div class="card">
-        <p class="muted small">Todo se guarda solo en este teléfono. Haz una copia de seguridad de vez en cuando.</p>
-        <button class="btn secondary" data-action="export">⬇️ Exportar copia de seguridad</button>
-        <label class="btn secondary" style="text-align:center">⬆️ Importar copia<input type="file" accept="application/json" data-action="import" hidden></label>
-        <button class="btn danger" data-action="reset">Borrar todos mis datos</button>
-      </div>`;
+      ${backupCard()}
+      <div class="card"><button class="btn danger" data-action="reset">Borrar todos mis datos</button></div>`;
   }
 
   // ---------- Registro de series, sugerencias y modo "Entrenar" ----------
@@ -1171,14 +1310,18 @@
     } else if (a === 'next-block') {
       const c = getCycle();
       if (confirm('¿Empezar un ciclo nuevo ahora? Cambiarán los ejercicios y volverás a la semana 1.')) { jumpToWeek((c.block + 1) * 4); toast('🔀 Ejercicios nuevos. ¡A por ello!'); }
-    } else if (a === 'export') {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
-      const url = URL.createObjectURL(blob);
-      const link = Object.assign(document.createElement('a'), { href: url, download: `mi-rutina-${today()}.json` });
-      link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } else if (a === 'export') exportBackup();
+    else if (a === 'backup-later') { state.backupSnooze = Date.now(); save(); render(); }
+    else if (a === 'veg') { state.veg = !state.veg; save(); render(); }
+    else if (a === 'menu-next') { state.menuShift = (state.menuShift || 0) + 1; save(); render(); }
+    else if (a === 'photo-pose') { state.photoPose = t.dataset.pose; save(); render(); }
+    else if (a === 'photo-open') openPhoto(Number(t.dataset.id));
+    else if (a === 'photo-close') { const v = $('.photo-view'); if (v) v.remove(); }
+    else if (a === 'photo-del') {
+      if (confirm('¿Borrar esta foto?')) { const id = Number(t.dataset.id); PhotoDB.del(id).then(() => { photos = photos.filter((x) => x.id !== id); const v = $('.photo-view'); if (v) v.remove(); toast('Foto borrada'); render(); }); }
     } else if (a === 'reset') {
-      if (confirm('¿Seguro? Se borrará tu perfil, historial y pesos. No se puede deshacer.')) {
-        localStorage.removeItem(KEY); state = defaults(); setTab('perfil');
+      if (confirm('¿Seguro? Se borrará tu perfil, historial, pesos y fotos. No se puede deshacer.')) {
+        localStorage.removeItem(KEY); state = defaults(); photos = []; PhotoDB.clear().catch(() => {}); setTab('perfil');
       }
     }
   });
@@ -1196,11 +1339,18 @@
       if (isFinite(v) && v >= 0) state.loads[t.dataset.id] = v; else delete state.loads[t.dataset.id];
       save();
     } else if (t.dataset.action === 'import' && t.files[0]) {
-      t.files[0].text().then((txt) => {
-        const data = JSON.parse(txt);
-        if (!data || typeof data !== 'object' || !('profile' in data)) throw new Error();
-        state = Object.assign(defaults(), data); save(); toast('Copia importada'); setTab('rutina');
-      }).catch(() => toast('El archivo no es una copia válida'));
+      importBackup(t.files[0]); t.value = '';
+    } else if (t.dataset.action === 'photo-add' && t.files[0]) {
+      const file = t.files[0]; t.value = '';
+      shrinkImage(file).then((data) => {
+        const x = { id: Date.now(), date: today(), pose: state.photoPose || 'frente', data };
+        return PhotoDB.put(x).then(() => { photos.push(x); state.photoCmp = { ...(state.photoCmp || {}), [x.pose]: null }; save(); buzz(15); toast('📸 Foto guardada'); render(); });
+      }).catch(() => toast('No se pudo guardar la foto'));
+    } else if (t.dataset.action === 'photo-cmp') {
+      const pose = state.photoPose || 'frente', list = photos.filter((x) => x.pose === pose);
+      const cur = (state.photoCmp && state.photoCmp[pose]) || [list[0].id, list[list.length - 1].id];
+      cur[Number(t.dataset.which)] = Number(t.value);
+      state.photoCmp = { ...(state.photoCmp || {}), [pose]: cur }; save(); render();
     }
   });
 

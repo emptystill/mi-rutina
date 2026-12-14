@@ -459,7 +459,139 @@
     return { bmi, cat, healthyMin, healthyMax, bmr, tdee, factor, target, protein, protPerKg, refWeight, fat, carbs, water, bf, whtr, warnings, weeklyChange: weeklyText, adj };
   }
 
-  const API = { generatePlan, nutrition, recommendGoal, LABELS, SPLITS, candidates };
+  // ---------- Ideas de comidas ----------
+  // Valores por 100 g (o 100 ml). u = peso de una unidad (y su nombre), cup = gramos en una taza.
+  const FOOD = {
+    huevo: { n: 'Huevo', k: 143, p: 12.6, c: 0.7, f: 9.5, u: [50, 'huevo', 'huevos'] },
+    clara: { n: 'Claras de huevo', k: 52, p: 11, c: 0.7, f: 0.2, u: [33, 'clara', 'claras'] },
+    pollo: { n: 'Pechuga de pollo (cocinada)', k: 165, p: 31, c: 0, f: 3.6, max: 250 },
+    res: { n: 'Carne de res magra (cocinada)', k: 200, p: 28, c: 0, f: 9.5, max: 250 },
+    pescado: { n: 'Pescado blanco (cocinado)', k: 128, p: 26, c: 0, f: 2.7, max: 280 },
+    salmon: { n: 'Salmón (cocinado)', k: 208, p: 22, c: 0, f: 13, max: 220 },
+    atun: { n: 'Atún al natural (escurrido)', k: 116, p: 26, c: 0, f: 1, max: 200 },
+    yogur: { n: 'Yogur griego natural', k: 70, p: 10, c: 4, f: 2, max: 450, cup: 245 },
+    queso: { n: 'Queso fresco', k: 210, p: 17, c: 3, f: 15, max: 80 },
+    leche: { n: 'Leche semidesnatada', k: 46, p: 3.3, c: 4.8, f: 1.6, ml: true, cup: 240 },
+    whey: { n: 'Proteína en polvo', k: 380, p: 78, c: 8, f: 5, max: 60, scoop: 30 },
+    tofu: { n: 'Tofu firme', k: 144, p: 15.6, c: 2.8, f: 8.7, max: 300 },
+    lentejas: { n: 'Lentejas (cocidas)', k: 116, p: 9, c: 20, f: 0.4, max: 450, cup: 200 },
+    garbanzos: { n: 'Garbanzos (cocidos)', k: 164, p: 8.9, c: 27, f: 2.6, max: 350, cup: 165 },
+    frijoles: { n: 'Frijoles (cocidos)', k: 127, p: 8.7, c: 22.8, f: 0.5, max: 350, cup: 175 },
+    arroz: { n: 'Arroz (cocido)', k: 130, p: 2.7, c: 28, f: 0.3, max: 550, cup: 160 },
+    pasta: { n: 'Pasta (cocida)', k: 158, p: 5.8, c: 31, f: 0.9, max: 500, cup: 140 },
+    papa: { n: 'Papa (cocida)', k: 87, p: 1.9, c: 20, f: 0.1, max: 600 },
+    batata: { n: 'Batata o camote (cocido)', k: 90, p: 2, c: 21, f: 0.1, max: 600 },
+    quinoa: { n: 'Quinoa (cocida)', k: 120, p: 4.4, c: 21, f: 1.9, max: 450, cup: 185 },
+    avena: { n: 'Avena en hojuelas', k: 379, p: 13, c: 67, f: 6.5, max: 130, cup: 80 },
+    pan: { n: 'Pan integral', k: 250, p: 12, c: 43, f: 3.5, u: [30, 'rebanada', 'rebanadas'] },
+    arepa: { n: 'Arepa de maíz', k: 219, p: 4.5, c: 45, f: 2.5, u: [80, 'arepa', 'arepas'] },
+    tortilla: { n: 'Tortilla de trigo', k: 300, p: 8, c: 50, f: 8, u: [40, 'tortilla', 'tortillas'] },
+    platano: { n: 'Plátano (banana)', k: 89, p: 1.1, c: 23, f: 0.3, u: [120, 'plátano', 'plátanos'], half: true },
+    manzana: { n: 'Manzana', k: 52, p: 0.3, c: 14, f: 0.2, u: [180, 'manzana', 'manzanas'] },
+    fruta: { n: 'Fruta picada o frutos rojos', k: 50, p: 0.7, c: 12, f: 0.3, cup: 150 },
+    verdura: { n: 'Verduras o ensalada', k: 25, p: 1.5, c: 5, f: 0.2 },
+    aceite: { n: 'Aceite de oliva', k: 884, p: 0, c: 0, f: 100, u: [10, 'cucharada', 'cucharadas'], half: true },
+    aguacate: { n: 'Aguacate', k: 160, p: 2, c: 8.5, f: 14.7, u: [140, 'aguacate', 'aguacates'], quarter: true },
+    nueces: { n: 'Frutos secos', k: 600, p: 20, c: 20, f: 50, u: [25, 'puñado', 'puñados'] },
+  };
+  // Cada plato: P = fuente principal de proteína, C = de hidratos; el resto son cantidades fijas.
+  const MEALS = {
+    desayuno: [
+      { n: 'Huevos revueltos con pan y fruta', P: 'clara', C: 'pan', fix: [['huevo', 100], ['fruta', 150]] },
+      { n: 'Avena con leche, proteína y plátano', P: 'whey', C: 'avena', fix: [['leche', 200], ['platano', 60]] },
+      { n: 'Yogur griego con avena y frutos rojos', P: 'yogur', C: 'avena', fix: [['fruta', 100]] },
+      { n: 'Arepa con huevos y queso', P: 'clara', C: 'arepa', fix: [['huevo', 100], ['queso', 30]] },
+    ],
+    almuerzo: [
+      { n: 'Pollo con arroz y ensalada', P: 'pollo', C: 'arroz', fix: [['verdura', 200], ['aceite', 10]] },
+      { n: 'Carne de res con papa, verduras y aguacate', P: 'res', C: 'papa', fix: [['verdura', 200], ['aguacate', 35]] },
+      { n: 'Pescado con arroz y verduras', P: 'pescado', C: 'arroz', fix: [['verdura', 200], ['aceite', 10]] },
+      { n: 'Pasta con atún y tomate', P: 'atun', C: 'pasta', fix: [['verdura', 150], ['aceite', 10]] },
+      { n: 'Pollo con frijoles y arroz', P: 'pollo', C: 'arroz', fix: [['frijoles', 100], ['verdura', 150]] },
+    ],
+    merienda: [
+      { n: 'Yogur griego con fruta', P: 'yogur', C: 'manzana', fix: [] },
+      { n: 'Batido de proteína con plátano', P: 'whey', C: 'platano', fix: [['leche', 200]] },
+      { n: 'Tostadas con atún', P: 'atun', C: 'pan', fix: [['verdura', 50]] },
+      { n: 'Yogur con frutos secos', P: 'yogur', C: 'fruta', fix: [['nueces', 15]] },
+    ],
+    cena: [
+      { n: 'Tortilla de huevos con pan y ensalada', P: 'clara', C: 'pan', fix: [['huevo', 100], ['verdura', 200], ['aceite', 5]] },
+      { n: 'Pollo con batata y verduras', P: 'pollo', C: 'batata', fix: [['verdura', 200], ['aceite', 10]] },
+      { n: 'Salmón con quinoa y verduras', P: 'salmon', C: 'quinoa', fix: [['verdura', 200]] },
+      { n: 'Wraps de pollo con aguacate', P: 'pollo', C: 'tortilla', fix: [['verdura', 100], ['aguacate', 35]] },
+    ],
+  };
+  const MEALS_VEG = {
+    desayuno: MEALS.desayuno,
+    almuerzo: [
+      { n: 'Tofu salteado con arroz y verduras', P: 'tofu', C: 'arroz', fix: [['verdura', 200], ['aceite', 5]] },
+      { n: 'Lentejas con arroz y huevo', P: 'lentejas', C: 'arroz', fix: [['huevo', 50], ['verdura', 150]] },
+      { n: 'Garbanzos con quinoa, verduras y queso', P: 'garbanzos', C: 'quinoa', fix: [['queso', 40], ['verdura', 150]] },
+      { n: 'Pasta con tofu y tomate', P: 'tofu', C: 'pasta', fix: [['verdura', 150], ['aceite', 5]] },
+    ],
+    merienda: [MEALS.merienda[0], MEALS.merienda[1], MEALS.merienda[3], { n: 'Tostadas con queso fresco y fruta', P: 'queso', C: 'pan', fix: [['fruta', 100]] }],
+    cena: [
+      MEALS.cena[0],
+      { n: 'Tofu con batata y verduras', P: 'tofu', C: 'batata', fix: [['verdura', 200], ['aceite', 5]] },
+      { n: 'Quesadillas de frijoles', P: 'frijoles', C: 'tortilla', fix: [['queso', 40], ['verdura', 100]] },
+      { n: 'Ensalada de garbanzos con huevo', P: 'garbanzos', C: 'pan', fix: [['huevo', 100], ['verdura', 200], ['aceite', 5]] },
+    ],
+  };
+  const SLOTS = [['desayuno', 'Desayuno', '🌅', 0.25], ['almuerzo', 'Almuerzo', '🍽️', 0.35], ['merienda', 'Merienda', '🍎', 0.12], ['cena', 'Cena', '🌙', 0.28]];
+
+  // Redondea una cantidad a algo fácil de medir (unidades, medias unidades o múltiplos de 5–10 g)
+  function roundAmount(id, g) {
+    const f = FOOD[id];
+    if (f.u) { const step = f.quarter ? 0.25 : f.half ? 0.5 : 1; const n = Math.max(step, Math.round(g / f.u[0] / step) * step); return n * f.u[0]; }
+    if (f.scoop) return Math.max(10, Math.round(g / 5) * 5);
+    return Math.max(10, Math.round(g / (g < 60 ? 5 : 10)) * (g < 60 ? 5 : 10));
+  }
+  function amountText(id, g) {
+    const f = FOOD[id];
+    const frac = (x) => { const w = Math.floor(x), r = Math.round((x - w) * 4) / 4; const fr = { 0.25: '¼', 0.5: '½', 0.75: '¾', 1: '' }[r] || ''; const ww = r === 1 ? w + 1 : w; return `${ww || ''}${fr}` || '¼'; };
+    if (f.u) { const n = g / f.u[0]; return `${frac(n)} ${n > 1 ? f.u[2] : f.u[1]}`; }
+    let t = `${Math.round(g)} ${f.ml ? 'ml' : 'g'}`;
+    if (f.scoop) t += ` (≈ ${frac(g / f.scoop)} cacito${g / f.scoop > 1 ? 's' : ''})`;
+    else if (f.cup && g >= f.cup * 0.2) t += ` (≈ ${frac(g / f.cup)} taza${g / f.cup > 1.1 ? 's' : ''})`;
+    return t;
+  }
+  function solveMeal(m, kcal, prot, scale = 1) {
+    const P = FOOD[m.P], C = FOOD[m.C];
+    let k = kcal, p = prot;
+    const fix = m.fix.map(([id, g]) => [id, id === 'verdura' ? g : roundAmount(id, g * scale)]);
+    fix.forEach(([id, g]) => { k -= FOOD[id].k * g / 100; p -= FOOD[id].p * g / 100; });
+    // P.p·x + C.p·y = p ; P.k·x + C.k·y = k   (x, y en gramos/100)
+    const det = P.p * C.k - C.p * P.k;
+    let x = det ? (p * C.k - C.p * k) / det : p / P.p, y = det ? (P.p * k - P.k * p) / det : 0;
+    const minP = (P.u ? P.u[0] : P.scoop ? 20 : 80) / 100, maxP = (P.max || (P.u ? P.u[0] * 8 : 300)) / 100;
+    const minC = (C.u ? C.u[0] * (C.half ? 0.5 : 1) : C.cup ? 80 : 60) / 100, maxC = (C.max || (C.u ? C.u[0] * 5 : 400)) / 100;
+    x = Math.min(maxP, Math.max(minP, x));
+    y = (k - P.k * x) / C.k;
+    if (y < minC) { y = minC; x = Math.min(maxP, Math.max(minP, (k - C.k * y) / P.k)); }
+    y = Math.min(maxC, Math.max(minC, y));
+    const items = [[m.P, roundAmount(m.P, x * 100)], [m.C, roundAmount(m.C, y * 100)], ...fix];
+    const tot = { k: 0, p: 0, c: 0, f: 0 };
+    items.forEach(([id, g]) => ['k', 'p', 'c', 'f'].forEach((q) => { tot[q] += FOOD[id][q] * g / 100; }));
+    return { name: m.n, items: items.map(([id, g]) => ({ id, name: FOOD[id].n, g, text: amountText(id, g) })), ...tot };
+  }
+  // Menú de un día que cuadra (aproximadamente) con tus calorías y proteína
+  function mealPlan(kcal, protein, opts = {}) {
+    const lib = opts.veg ? MEALS_VEG : MEALS, seed = Math.abs(opts.seed || 0);
+    const picks = SLOTS.map(([slot], i) => { const list = lib[slot]; return list[(seed + i * 3 + Math.floor(seed / list.length)) % list.length]; });
+    // Se resuelve cada comida y se corrige el total del día unas cuantas veces (el redondeo y los topes desvían un poco)
+    let fk = 1, fp = 1, meals, tot;
+    for (let it = 0; it < 4; it++) {
+      meals = SLOTS.map(([slot, label, icon, share], i) => ({ slot, label, icon, ...solveMeal(picks[i], kcal * share * fk, protein * share * fp, Math.min(1.5, Math.max(0.5, kcal / 2200))) }));
+      tot = { k: 0, p: 0, c: 0, f: 0 };
+      meals.forEach((m) => ['k', 'p', 'c', 'f'].forEach((q) => { tot[q] += m[q]; }));
+      if (Math.abs(tot.k - kcal) / kcal < 0.03 && Math.abs(tot.p - protein) / protein < 0.05) break;
+      fk *= Math.min(1.25, Math.max(0.8, kcal / tot.k)); fp *= Math.min(1.25, Math.max(0.8, protein / tot.p));
+    }
+    return { meals, ...tot };
+  }
+
+  const API = { generatePlan, nutrition, recommendGoal, mealPlan, LABELS, SPLITS, candidates };
   if (typeof module !== 'undefined' && module.exports) module.exports = API;
   else root.GymLogic = API;
 })(typeof window !== 'undefined' ? window : globalThis);
