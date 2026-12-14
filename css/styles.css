@@ -532,3 +532,53 @@ body.in-workout .timer { bottom: calc(env(safe-area-inset-bottom) + 92px); }
   padding: 5px 10px; border-radius: 10px; box-shadow: 0 8px 20px -8px rgba(0, 0, 0, .8);
 }
 select#prog-ex { margin-top: 6px; }
+
+/* ---------- Racha y calendario ---------- */
+.streak { position: relative; overflow: hidden; background: radial-gradient(120% 120% at 0% 0%, rgba(251, 146, 60, .16), transparent 55%), var(--surface); }
+.streak-top { display: flex; align-items: center; gap: 14px; }
+.flame { font-size: 40px; filter: grayscale(1) opacity(.4); }
+.flame.lit { filter: drop-shadow(0 6px 16px rgba(251, 146, 60, .6)); animation: flicker 1.8s ease-in-out infinite; transform-origin: 50% 90%; }
+@keyframes flicker { 0%, 100% { transform: scale(1) rotate(-2deg); } 50% { transform: scale(1.08) rotate(2deg); } }
+.streak-n { font-size: 26px; font-weight: 800; letter-spacing: -.02em; line-height: 1.1; }
+.week-goal { margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.goal-dots { display: flex; gap: 6px; }
+.goal-dots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255, 255, 255, .08); border: 1px solid var(--border-strong); }
+.goal-dots i.on { background: var(--grad-btn); border-color: transparent; box-shadow: 0 0 10px rgba(124, 92, 255, .7); }
+.flames { position: absolute; top: 12px; right: 14px; font-size: 12px; letter-spacing: -3px; opacity: .8; }
+.cal-head { display: flex; align-items: center; justify-content: space-between; margin: 18px 0 8px; }
+.cal-nav { width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--border); background: rgba(255, 255, 255, .05); color: var(--text); font-size: 20px; cursor: pointer; transition: transform .15s var(--ease); }
+.cal-nav:active { transform: scale(.9); }
+.cal-nav:disabled { opacity: .3; }
+.cal { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; text-align: center; }
+.cal .dow { font-size: 11px; font-weight: 700; color: var(--muted); padding-bottom: 2px; }
+.cal .cd { aspect-ratio: 1; display: grid; place-items: center; font-size: 13px; font-weight: 600; border-radius: 10px; color: var(--muted); background: rgba(255, 255, 255, .03); }
+.cal .cd.on { color: #fff; background: var(--grad-btn); box-shadow: 0 4px 12px -4px rgba(124, 92, 255, .8); font-weight: 800; }
+.cal .cd.today { outline: 2px solid var(--accent-2); outline-offset: -2px; color: var(--text); }
+
+/* ---------- Contador de agua y proteína ---------- */
+.rings { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }
+.ring-box { position: relative; text-align: center; }
+.ring-box svg { width: 100%; max-width: 140px; transform: rotate(-90deg); display: block; margin: 0 auto; }
+.ring-box circle { fill: none; stroke-width: 9; }
+.ring-box .rb { stroke: rgba(255, 255, 255, .08); }
+.ring-box .rf { stroke-linecap: round; transition: stroke-dashoffset .8s var(--ease); }
+.ring-box.w .rf { stroke: #22d3ee; filter: drop-shadow(0 0 6px rgba(34, 211, 238, .5)); }
+.ring-box.p .rf { stroke: #a855f7; filter: drop-shadow(0 0 6px rgba(168, 85, 247, .5)); }
+.ring-box.full .rf { stroke: var(--ok); filter: drop-shadow(0 0 8px rgba(52, 211, 153, .6)); }
+.ring-txt { position: absolute; left: 0; right: 0; top: 0; aspect-ratio: 1; max-width: 140px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ring-txt b { font-size: 22px; font-weight: 800; letter-spacing: -.02em; }
+.ring-txt small { font-size: 11px; color: var(--muted); }
+.ring-label { margin-top: 6px; font-size: 13px; font-weight: 700; }
+.quick { display: flex; gap: 8px; margin-top: 14px; }
+.quick button, .foods button {
+  flex: 1; padding: 10px 6px; border-radius: 14px; cursor: pointer; font-size: 14px; font-weight: 700;
+  background: rgba(255, 255, 255, .05); color: var(--text); border: 1px solid var(--border);
+  transition: transform .15s var(--ease), background .2s, border-color .2s;
+}
+.quick button small { display: block; font-size: 11px; color: var(--muted); font-weight: 600; }
+.quick button:active, .foods button:active { transform: scale(.92); background: rgba(167, 139, 250, .16); border-color: rgba(167, 139, 250, .45); }
+.quick button.minus { flex: 0 0 48px; font-size: 20px; color: var(--muted); }
+.foods { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.foods button { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 11px; font-weight: 600; padding: 9px 4px; line-height: 1.2; }
+.foods button span { font-size: 22px; }
+.foods button small { color: var(--accent); font-weight: 800; font-size: 11px; }

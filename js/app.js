@@ -4,7 +4,7 @@
   const APP_VERSION = '__VERSION__'; // build.py pone aquí la fecha y hora de publicación
 
   // ---------- Estado ----------
-  const defaults = () => ({ profile: null, swaps: {}, loads: {}, done: {}, history: [], weights: [], tab: 'perfil', day: 0, log: {}, session: null });
+  const defaults = () => ({ profile: null, swaps: {}, loads: {}, done: {}, history: [], weights: [], tab: 'perfil', day: 0, log: {}, session: null, measures: [], intake: null });
   let state;
   try { state = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { state = defaults(); }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -46,6 +46,7 @@
     const titles = { perfil: 'Tu perfil', rutina: 'Tu rutina', nutricion: 'Nutrición y cuerpo', progreso: 'Tu progreso' };
     $('#title').textContent = titles[state.tab];
     ({ perfil: renderPerfil, rutina: renderRutina, nutricion: renderNutricion, progreso: renderProgreso })[state.tab]();
+    if (state.tab === 'nutricion') animateRings();
   }
 
   const needProfile = () => `<div class="card"><h3>Primero completa tu perfil</h3><p class="muted">Necesitamos tus datos para calcular tu plan.</p><button class="btn" data-goto="perfil">Ir al perfil</button></div>`;
@@ -345,6 +346,8 @@
     $('#tab-nutricion').innerHTML = `
       ${n.warnings.length ? `<div class="card note"><ul>${n.warnings.map((w) => `<li>${w}</li>`).join('')}</ul></div>` : ''}
 
+      ${intakeCard(n)}
+
       <div class="stats">
         <div class="stat big">
           <div class="k">Calorías diarias objetivo</div>
@@ -400,7 +403,7 @@
           <li>Son estimaciones: pésate 2–3 veces por semana en ayunas. Si en 2–3 semanas tu peso no va en la dirección esperada, ajusta ±150–200 kcal.</li>
         </ul>
       </div>
-      <p class="disclaimer">Si tienes diabetes, enfermedad renal, estás embarazada o tienes antecedentes de trastornos alimentarios, consulta con un profesional antes de seguir un plan de calorías.</p>`;
+      <p class="disclaimer">Proteína de los alimentos: valores aproximados.<br>Si tienes diabetes, enfermedad renal, estás embarazada o tienes antecedentes de trastornos alimentarios, consulta con un profesional antes de seguir un plan de calorías.</p>`;
   }
 
   // ---------- Progreso ----------
@@ -423,6 +426,8 @@
     const perWeek = state.profile ? state.profile.dias : 0;
 
     $('#tab-progreso').innerHTML = `
+      ${calendarCard()}
+
       <div class="card">
         <h3>Registrar peso de hoy</h3>
         <form id="weight-form" class="inline">
@@ -443,6 +448,9 @@
       ${strengthSection()}
 
       ${w.length > 1 ? `<h2>Peso corporal</h2><div class="card">${lineChart(w.map((x) => ({ x: new Date(x.date + 'T12:00:00').getTime(), y: x.kg })), 'kg', 'Peso corporal')}</div>` : ''}
+
+      <h2>📏 Medidas</h2>
+      ${measuresCard()}
 
       <h2>Historial de peso</h2>
       <div class="card">${w.length ? `<ul class="list">${[...w].reverse().slice(0, 20).map((x, i, arr) => {
@@ -811,6 +819,141 @@
       </div>`;
   }
 
+  // ---------- Calendario y racha ----------
+  const isoOf = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const mondayOf = (d) => { const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x; };
+  let calOffset = 0;
+  function streakInfo() {
+    const goal = state.profile ? state.profile.dias : 3;
+    const perWeek = {};
+    state.history.forEach((h) => { const k = isoOf(mondayOf(new Date(h.date + 'T12:00:00'))); perWeek[k] = (perWeek[k] || 0) + 1; });
+    const thisMon = mondayOf(new Date());
+    const thisWeek = perWeek[isoOf(thisMon)] || 0;
+    let streak = thisWeek >= goal ? 1 : 0;
+    const d = new Date(thisMon);
+    for (;;) { d.setDate(d.getDate() - 7); if ((perWeek[isoOf(d)] || 0) >= goal) streak++; else break; }
+    let best = 0, run = 0;
+    const keys = Object.keys(perWeek).sort();
+    if (keys.length) {
+      const w = new Date(keys[0] + 'T12:00:00');
+      while (w <= thisMon) { if ((perWeek[isoOf(w)] || 0) >= goal) { run++; best = Math.max(best, run); } else if (isoOf(w) !== isoOf(thisMon)) run = 0; w.setDate(w.getDate() + 7); }
+    }
+    return { streak, best: Math.max(best, streak), thisWeek, goal };
+  }
+  function calendarCard() {
+    const s = streakInfo();
+    const now = new Date(), base = new Date(now.getFullYear(), now.getMonth() + calOffset, 1);
+    const y = base.getFullYear(), m = base.getMonth(), days = new Date(y, m + 1, 0).getDate();
+    const lead = (base.getDay() + 6) % 7;
+    const byDate = {};
+    state.history.forEach((h) => { (byDate[h.date] = byDate[h.date] || []).push(h); });
+    const monthKey = `${y}-${String(m + 1).padStart(2, '0')}`;
+    const monthSessions = state.history.filter((h) => h.date.startsWith(monthKey));
+    const mins = monthSessions.reduce((a, h) => a + (h.min || 0), 0);
+    const todayIso = today();
+    const cells = [];
+    for (let i = 0; i < lead; i++) cells.push('<span></span>');
+    for (let d = 1; d <= days; d++) {
+      const iso = `${monthKey}-${String(d).padStart(2, '0')}`;
+      const n = (byDate[iso] || []).length;
+      cells.push(`<span class="cd ${n ? 'on' : ''} ${iso === todayIso ? 'today' : ''}" ${n ? `title="${esc(byDate[iso].map((h) => h.name).join(', '))}"` : ''}>${d}</span>`);
+    }
+    const flames = Math.min(s.streak, 8);
+    return `
+      <div class="card streak">
+        <div class="streak-top">
+          <div class="flame ${s.streak ? 'lit' : ''}">🔥</div>
+          <div>
+            <div class="streak-n">${s.streak} ${s.streak === 1 ? 'semana' : 'semanas'}</div>
+            <div class="muted small">${s.streak ? 'seguidas cumpliendo tu meta' : 'Cumple tu meta esta semana para empezar tu racha'} · récord: ${s.best}</div>
+          </div>
+        </div>
+        <div class="week-goal">
+          <div class="small"><b>Esta semana:</b> ${s.thisWeek} de ${s.goal} sesiones ${s.thisWeek >= s.goal ? '✅' : ''}</div>
+          <div class="goal-dots">${Array.from({ length: s.goal }, (_, i) => `<i class="${i < s.thisWeek ? 'on' : ''}"></i>`).join('')}</div>
+        </div>
+        ${flames ? `<div class="flames" aria-hidden="true">${'🔥'.repeat(flames)}</div>` : ''}
+        <div class="cal-head">
+          <button class="cal-nav" data-action="cal-prev" aria-label="Mes anterior">‹</button>
+          <b>${(() => { const t = base.toLocaleDateString('es', { month: 'long', year: 'numeric' }); return t.charAt(0).toUpperCase() + t.slice(1); })()}</b>
+          <button class="cal-nav" data-action="cal-next" aria-label="Mes siguiente" ${calOffset >= 0 ? 'disabled' : ''}>›</button>
+        </div>
+        <div class="cal">${['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => `<span class="dow">${d}</span>`).join('')}${cells.join('')}</div>
+        <p class="muted small center" style="margin:10px 0 0">${monthSessions.length} ${monthSessions.length === 1 ? 'sesión' : 'sesiones'} este mes${mins ? ` · ${mins} min entrenando` : ''}</p>
+      </div>`;
+  }
+
+  // ---------- Medidas corporales ----------
+  const MEASURES = [['cintura', 'Cintura'], ['cadera', 'Cadera'], ['pecho', 'Pecho'], ['brazo', 'Brazo'], ['muslo', 'Muslo'], ['cuello', 'Cuello']];
+  function measuresCard() {
+    const ms = state.measures;
+    const last = ms[ms.length - 1] || {}, first = ms[0] || {};
+    const p = state.profile || {};
+    const val = (k) => last[k] ?? p[k] ?? '';
+    const avail = MEASURES.filter(([k]) => ms.filter((x) => x[k]).length >= 2);
+    const sel = avail.find(([k]) => k === state.measSel) || avail[0];
+    return `
+      <div class="card">
+        <form id="measure-form">
+          <div class="row3">${MEASURES.map(([k, l]) => `<div class="field"><label for="m-${k}">${l} (cm)</label><input id="m-${k}" name="${k}" type="number" inputmode="decimal" step="0.1" min="10" max="250" placeholder="${val(k) === '' ? '—' : fmt(val(k), 1)}"></div>`).join('')}</div>
+          <p class="muted small" style="margin:-4px 0 12px">En gris, tu última medida. Anota solo las que midas hoy.</p>
+          <button class="btn" type="submit">Guardar medidas de hoy</button>
+        </form>
+        <p class="muted small" style="margin-top:10px">Mide cada 2–4 semanas, por la mañana y siempre en el mismo sitio. Brazo y muslo: en la parte más ancha. Cintura, cadera y cuello también actualizan tu % de grasa.</p>
+        ${ms.length ? `
+          <ul class="list small" style="margin-top:6px">${MEASURES.filter(([k]) => last[k]).map(([k, l]) => {
+            const d = first[k] && ms.length > 1 ? last[k] - first[k] : null;
+            return `<li><span>${l}</span><span>${fmt(last[k], 1)} cm ${d ? `<small class="${d > 0 ? 'up' : 'down'}">(${d > 0 ? '+' : ''}${fmt(d, 1)} desde ${fmtDate(ms.find((x) => x[k]).date)})</small>` : ''}</span></li>`;
+          }).join('')}</ul>` : ''}
+        ${sel ? `
+          <label class="small muted" for="meas-sel" style="display:block;margin-top:12px">Gráfica</label>
+          <select id="meas-sel" data-action="meas-sel">${avail.map(([k, l]) => `<option value="${k}" ${k === sel[0] ? 'selected' : ''}>${l}</option>`).join('')}</select>
+          <div style="margin-top:10px">${lineChart(ms.filter((x) => x[sel[0]]).map((x) => ({ x: new Date(x.date + 'T12:00:00').getTime(), y: x[sel[0]] })), 'cm', sel[1])}</div>` : ''}
+      </div>`;
+  }
+
+  // ---------- Contador diario de agua y proteína ----------
+  const FOODS = [['🥚', 'Huevo', 6], ['🍗', 'Pechuga 100 g', 31], ['🐟', 'Atún (lata)', 25], ['🥛', 'Vaso de leche', 8], ['🥣', 'Yogur griego', 10], ['🫘', 'Lentejas (taza)', 18], ['🧀', 'Queso 30 g', 7], ['🥤', 'Batido de proteína', 24]];
+  function intakeToday() {
+    if (!state.intake || state.intake.date !== today()) state.intake = { date: today(), water: 0, protein: 0 };
+    return state.intake;
+  }
+  const prevRing = {};
+  function animateRings() {
+    requestAnimationFrame(() => requestAnimationFrame(() => document.querySelectorAll('.rf[data-to]').forEach((c) => { c.style.strokeDashoffset = c.dataset.to; prevRing[c.dataset.k] = Number(c.dataset.to); })));
+  }
+  const ring = (frac, big, small, label, cls) => {
+    const C = 2 * Math.PI * 42, f = Math.min(1, frac);
+    return `<div class="ring-box ${cls} ${frac >= 1 ? 'full' : ''}">
+      <svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="42" class="rb"/><circle cx="50" cy="50" r="42" class="rf" data-k="${cls}" data-to="${(C * (1 - f)).toFixed(1)}" style="stroke-dasharray:${C.toFixed(1)};stroke-dashoffset:${(prevRing[cls] ?? C).toFixed ? (prevRing[cls] ?? C).toFixed(1) : C}"/></svg>
+      <div class="ring-txt"><b>${big}</b><small>${small}</small></div>
+      <div class="ring-label">${label}</div>
+    </div>`;
+  };
+  function intakeCard(n) {
+    const it = intakeToday();
+    const wGoal = Math.round(n.water / 250) * 250, pGoal = Math.round(n.protein);
+    return `
+      <div class="card intake">
+        <div class="cycle-top"><h3 style="margin:0">Hoy</h3><span class="muted small">Se reinicia cada día</span></div>
+        <div class="rings">
+          ${ring(it.water / wGoal, fmt(it.water / 1000, it.water % 1000 ? 2 : 0) + ' L', `de ${fmt(wGoal / 1000, 1)} L`, '💧 Agua', 'w')}
+          ${ring(it.protein / pGoal, `${fmt(it.protein)} g`, `de ${pGoal} g`, '🥩 Proteína', 'p')}
+        </div>
+        <div class="quick">
+          <button data-action="water" data-v="250">+ Vaso <small>250 ml</small></button>
+          <button data-action="water" data-v="500">+ Botella <small>500 ml</small></button>
+          <button data-action="water" data-v="-250" aria-label="Quitar 250 ml" class="minus">−</button>
+        </div>
+        <p class="small muted" style="margin:12px 0 6px">Suma proteína tocando lo que comiste:</p>
+        <div class="foods">${FOODS.map(([e, l, g]) => `<button data-action="prot" data-v="${g}"><span>${e}</span>${l}<small>+${g} g</small></button>`).join('')}</div>
+        <div class="quick" style="margin-top:8px">
+          <button data-action="prot" data-v="5">+5 g</button><button data-action="prot" data-v="20">+20 g</button>
+          <button data-action="prot" data-v="-5" aria-label="Quitar 5 g" class="minus">−</button>
+        </div>
+      </div>`;
+  }
+
   // ---------- Eventos ----------
   document.addEventListener('click', (e) => {
     const t = e.target.closest('[data-tab],[data-goto],[data-day],[data-action]');
@@ -841,6 +984,13 @@
       else if (after.week !== before.week) toast(`✅ ¡Semana ${before.week} completada! Empieza: ${generatePlan(state.profile, state.swaps, after).phase.name}`);
       else toast('¡Sesión registrada! Buen trabajo 💪');
       render(); window.scrollTo(0, 0);
+    } else if (a === 'cal-prev' || a === 'cal-next') { calOffset = Math.min(0, calOffset + (a === 'cal-next' ? 1 : -1)); render(); }
+    else if (a === 'water' || a === 'prot') {
+      const it = intakeToday(), v = Number(t.dataset.v), k = a === 'water' ? 'water' : 'protein';
+      it[k] = Math.max(0, it[k] + v); save(); buzz(v > 0 ? 12 : 6); render();
+      const n = nutrition(state.profile);
+      if (v > 0 && a === 'water' && it.water >= Math.round(n.water / 250) * 250 && it.water - v < Math.round(n.water / 250) * 250) { toast('💧 ¡Meta de agua cumplida!'); confetti(40); }
+      if (v > 0 && a === 'prot' && it.protein >= Math.round(n.protein) && it.protein - v < Math.round(n.protein)) { toast('🥩 ¡Meta de proteína cumplida!'); confetti(40); }
     } else if (a === 'wk-start') startWorkout();
     else if (a === 'wk-discard') { if (confirm('¿Descartar el entrenamiento en curso? Se perderán las series anotadas.')) { state.session = null; save(); render(); } }
     else if (a === 'wk-exit') { save(); closeWorkout(); toast('Progreso guardado. Puedes continuar cuando quieras.'); }
@@ -879,7 +1029,7 @@
       t.checked ? arr.add(slot) : arr.delete(slot);
       if (t.checked) buzz(15);
       state.done[state.day] = [...arr]; save(); render();
-    } else if (t.dataset.action === 'prog-ex') { state.progEx = t.value; save(); render(); } else if (t.dataset.action === 'load') {
+    } else if (t.dataset.action === 'meas-sel') { state.measSel = t.value; save(); render(); } else if (t.dataset.action === 'prog-ex') { state.progEx = t.value; save(); render(); } else if (t.dataset.action === 'load') {
       const v = parseFloat(t.value);
       if (isFinite(v) && v >= 0) state.loads[t.dataset.id] = v; else delete state.loads[t.dataset.id];
       save();
@@ -905,6 +1055,18 @@
   });
 
   document.addEventListener('submit', (e) => {
+    if (e.target.id === 'measure-form') {
+      e.preventDefault();
+      const fd = new FormData(e.target), entry = { date: today() };
+      MEASURES.forEach(([k]) => { const v = parseFloat(String(fd.get(k) || '').replace(',', '.')); if (v >= 10 && v <= 250) entry[k] = v; });
+      if (Object.keys(entry).length === 1) return toast('Anota al menos una medida');
+      const i = state.measures.findIndex((x) => x.date === entry.date);
+      if (i >= 0) state.measures[i] = { ...state.measures[i], ...entry }; else state.measures.push(entry);
+      state.measures.sort((a, b) => a.date.localeCompare(b.date));
+      if (state.profile) ['cintura', 'cadera', 'cuello'].forEach((k) => { if (entry[k]) state.profile[k] = entry[k]; });
+      save(); buzz(15); toast('📏 Medidas guardadas'); render();
+      return;
+    }
     if (e.target.id === 'profile-form') onProfileSubmit(e);
     else if (e.target.id === 'weight-form') {
       e.preventDefault();
