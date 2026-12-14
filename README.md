@@ -10,6 +10,9 @@ Funciona **sin internet** una vez instalada y **tus datos se guardan solo en tu 
 - **Más de 70 ejercicios** con instrucciones paso a paso y el error más común de cada uno.
 - **Adaptación por lesiones**: rodilla, espalda baja y hombro (quita los ejercicios de riesgo).
 - **Series, repeticiones, descanso y RIR** según tu objetivo (fuerza, músculo, perder grasa o salud).
+- **Modo Entrenar** paso a paso: un ejercicio a la vez, anotas peso y repeticiones de cada serie, el descanso arranca solo y la pantalla no se apaga.
+- **Peso sugerido** cada sesión (doble progresión: primero más repeticiones, luego más peso; baja en semanas de descarga).
+- **Gráficas de fuerza** por ejercicio (1RM estimado), récords personales y gráfica de peso corporal.
 - Botón **Cambiar** para cambiar un ejercicio por una alternativa y **temporizador de descanso** con vibración.
 - **Registro del peso** que usas en cada ejercicio y de las sesiones completadas.
 - **Nutrición**: calorías, proteína, carbohidratos, grasas y agua. También IMC, rango de peso saludable, % de grasa estimado e índice cintura/altura.

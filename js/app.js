@@ -4,7 +4,7 @@
   const APP_VERSION = '__VERSION__'; // build.py pone aquí la fecha y hora de publicación
 
   // ---------- Estado ----------
-  const defaults = () => ({ profile: null, swaps: {}, loads: {}, done: {}, history: [], weights: [], tab: 'perfil', day: 0 });
+  const defaults = () => ({ profile: null, swaps: {}, loads: {}, done: {}, history: [], weights: [], tab: 'perfil', day: 0, log: {}, session: null });
   let state;
   try { state = Object.assign(defaults(), JSON.parse(localStorage.getItem(KEY)) || {}); } catch { state = defaults(); }
   const save = () => localStorage.setItem(KEY, JSON.stringify(state));
@@ -187,6 +187,12 @@
 
       <h2>${esc(day.name)} <span class="muted">· ${day.weekday}</span></h2>
 
+      ${(() => {
+        const s = state.session, here = s && s.day === state.day, c = here ? sessionCount(day) : null;
+        return `<button class="btn start" data-action="wk-start">▶ ${here ? `Continuar entrenamiento (${c.done}/${c.total} series)` : 'Empezar entrenamiento'}</button>
+          <p class="muted small center" style="margin:6px 0 14px">${here ? '<button class="linkbtn" data-action="wk-discard">Descartar el entrenamiento en curso</button>' : 'Paso a paso: anota cada serie, descanso automático y peso sugerido.'}</p>`;
+      })()}
+
       <div class="card">
         <details>
           <summary><strong>🔥 Calentamiento (8–10 min)</strong></summary>
@@ -269,6 +275,7 @@
           ${e.rest === '—' ? '' : e.rest.startsWith('sin descanso') ? `<span><b>Sin descanso</b> → pasa a ${e.group.replace('1', '2')}</span>` : `<span>Descanso <b>${e.rest}</b></span>`}
           ${e.rir != null ? `<span>RIR <b>${e.rir}</b></span>` : ''}
         </div>
+        ${lastLine(x)}
         ${showLoad ? `<div class="load"><label for="load-${x.id}">Peso usado (kg)</label><input id="load-${x.id}" type="number" inputmode="decimal" step="0.5" min="0" data-action="load" data-id="${x.id}" value="${esc(load)}" placeholder="—"></div>` : ''}
         <details>
           <summary>Cómo hacerlo</summary>
@@ -424,6 +431,11 @@
         <div class="stat"><div class="k">Cambio total</div><div class="v ${diff > 0 ? 'up' : diff < 0 ? 'down' : ''}">${w.length > 1 ? (diff > 0 ? '+' : '') + fmt(diff, 1) : '—'} <small>kg</small></div></div>
       </div>
 
+      <h2>💪 Tu fuerza</h2>
+      ${strengthSection()}
+
+      ${w.length > 1 ? `<h2>Peso corporal</h2><div class="card">${lineChart(w.map((x) => ({ x: new Date(x.date + 'T12:00:00').getTime(), y: x.kg })), 'kg', 'Peso corporal')}</div>` : ''}
+
       <h2>Historial de peso</h2>
       <div class="card">${w.length ? `<ul class="list">${[...w].reverse().slice(0, 20).map((x, i, arr) => {
         const prev = arr[i + 1]; const d = prev ? x.kg - prev.kg : null;
@@ -431,7 +443,7 @@
       }).join('')}</ul>` : '<p class="muted">Aún no hay registros.</p>'}</div>
 
       <h2>Sesiones completadas</h2>
-      <div class="card">${state.history.length ? `<ul class="list">${[...state.history].reverse().slice(0, 15).map((h) => `<li><span>${fmtDate(h.date)}</span><span class="muted">${esc(h.name)} · ${h.done}/${h.total}${h.week ? ` · C${h.block + 1}S${h.week}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Cuando termines tu primera sesión aparecerá aquí.</p>'}</div>
+      <div class="card">${state.history.length ? `<ul class="list">${[...state.history].reverse().slice(0, 15).map((h) => `<li><span>${fmtDate(h.date)}</span><span class="muted">${esc(h.name)} · ${h.sets ? `${h.sets} series${h.min ? ` · ${h.min} min` : ''}` : `${h.done}/${h.total}`}${h.week ? ` · C${h.block + 1}S${h.week}` : ''}</span></li>`).join('')}</ul>` : '<p class="muted">Cuando termines tu primera sesión aparecerá aquí.</p>'}</div>
 
       <h2>Tus datos</h2>
       <div class="card">
@@ -439,6 +451,336 @@
         <button class="btn secondary" data-action="export">⬇️ Exportar copia de seguridad</button>
         <label class="btn secondary" style="text-align:center">⬆️ Importar copia<input type="file" accept="application/json" data-action="import" hidden></label>
         <button class="btn danger" data-action="reset">Borrar todos mis datos</button>
+      </div>`;
+  }
+
+  // ---------- Registro de series, sugerencias y modo "Entrenar" ----------
+  // state.log[ejercicio] = [{ ts, date, sets: [{ kg, reps }] }]   (solo series hechas)
+  // state.session = { day, startTs, idx, sets: { hueco: [{ kg, reps, done }] } }  (entrenamiento en curso)
+  const kindOf = (e) => (e.pattern === 'metabolico' ? 'rounds' : / s$/.test(e.reps) ? 'time' : 'reps');
+  const hasLoad = (e) => e.ex.eq !== 'corporal' && kindOf(e) !== 'rounds';
+  const repRange = (reps) => { const m = String(reps).match(/(\d+)(?:–(\d+))?/); return m ? [Number(m[1]), Number(m[2] || m[1])] : [0, 0]; };
+  const e1rm = (kg, reps) => (kg > 0 && reps > 0 ? kg * (1 + (reps > 1 ? Math.min(reps, 12) / 30 : 0)) : 0);
+  const kgFmt = (n) => fmt(n, n % 1 ? 1 : 0);
+  const roundTo = (v, step) => Math.max(step, Math.round(v / step) * step);
+  const setsText = (s, kind) => s.map((x) => (x.kg ? `${kgFmt(x.kg)}×${x.reps}` : `${x.reps}${kind === 'time' ? ' s' : ''}`)).join(' · ');
+
+  function increment(e, kg) {
+    if (e.ex.eq === 'mancuernas') return kg < 10 ? 1 : 2;
+    if (['sentadilla', 'bisagra'].includes(e.pattern) && kg >= 60) return 5;
+    return 2.5;
+  }
+
+  // Doble progresión: primero más repeticiones, cuando llegas al tope del rango en todas las series, más peso.
+  function suggest(e, deload) {
+    const kind = kindOf(e), load = hasLoad(e);
+    const [lo, hi] = repRange(e.reps);
+    const hist = state.log[e.ex.id] || [];
+    const last = hist[hist.length - 1];
+    const goal = kind === 'reps' ? hi : lo;
+    if (kind === 'rounds') return { kg: '', reps: '', text: `Haz ${e.sets} rondas de ${e.reps}. Marca cada ronda al terminarla.` };
+    if (!last) {
+      const kg = state.loads[e.ex.id] ?? '';
+      return {
+        kg, reps: goal,
+        text: load
+          ? `${kg ? `Último peso anotado: ${kgFmt(kg)} kg. ` : 'Primera vez: '}elige un peso con el que hagas ${e.reps}${kind === 'time' ? '' : ' repeticiones'} y te queden unas ${e.rir ?? 2} en reserva.`
+          : `Primera vez: anota ${kind === 'time' ? 'cuántos segundos aguantas' : 'cuántas repeticiones haces'} en cada serie.`,
+      };
+    }
+    const lastTxt = `La última vez (${fmtDate(last.date)}): ${setsText(last.sets, kind)}.`;
+    if (!load) {
+      const total = last.sets.reduce((a, s) => a + s.reps, 0);
+      return { kg: '', reps: Math.max(goal, Math.round(total / last.sets.length)), text: `${lastTxt} ${kind === 'time' ? 'Intenta aguantar un poco más' : `Intenta superar el total de ${total} repeticiones`}.` };
+    }
+    const work = Math.max(...last.sets.map((s) => s.kg || 0));
+    if (!work) return { kg: '', reps: goal, text: `${lastTxt} Anota el peso que uses hoy.` };
+    const atWork = last.sets.filter((s) => s.kg === work);
+    const step = e.ex.eq === 'mancuernas' ? 1 : 2.5;
+    if (deload) {
+      const kg = roundTo(work * 0.9, step);
+      return { kg, reps: lo, text: `${lastTxt} Semana de descarga: baja a unos ${kgFmt(kg)} kg y termina cada serie con energía de sobra.` };
+    }
+    if (kind === 'reps' && atWork.length >= Math.min(e.sets, last.sets.length) && atWork.every((s) => s.reps >= hi)) {
+      const kg = work + increment(e, work);
+      return { kg, reps: lo, text: `${lastTxt} Llegaste a ${hi} en todas las series: <b>sube a ${kgFmt(kg)} kg</b> (empieza por ${lo} repeticiones).`, up: true };
+    }
+    if (kind === 'reps' && atWork.filter((s) => s.reps < lo).length > atWork.length / 2) {
+      const prev = hist[hist.length - 2];
+      const prevLow = prev && Math.max(...prev.sets.map((s) => s.kg || 0)) === work && prev.sets.filter((s) => s.reps < lo).length > prev.sets.length / 2;
+      if (prevLow) {
+        const kg = roundTo(work * 0.9, step);
+        return { kg, reps: lo, text: `${lastTxt} Dos sesiones sin llegar a ${lo}: <b>baja a ${kgFmt(kg)} kg</b> y vuelve a subir poco a poco.` };
+      }
+      return { kg: work, reps: lo, text: `${lastTxt} Mantén ${kgFmt(work)} kg e intenta llegar a ${lo} repeticiones en cada serie.` };
+    }
+    const best = Math.max(...atWork.map((s) => s.reps));
+    return { kg: work, reps: Math.min(hi, best + (kind === 'reps' ? 1 : 0)), text: `${lastTxt} Mantén <b>${kgFmt(work)} kg</b> y suma una repetición por serie hasta llegar a ${hi}${kind === 'time' ? ' s' : ''}.` };
+  }
+
+  function lastLine(x) {
+    const h = state.log[x.id];
+    if (!h || !h.length) return '';
+    const l = h[h.length - 1];
+    return `<p class="last-line">🕘 Última vez: ${setsText(l.sets, '')}</p>`;
+  }
+
+  // --- Sesión guiada ---
+  let wkClock = null, wakeLock = null;
+  const sessionPlan = () => generatePlan(state.profile, state.swaps, getCycle());
+  function sessionSets(e) {
+    const s = state.session;
+    if (!s.sets[e.slot]) {
+      const sug = suggest(e, sessionPlan().phase.deload);
+      s.sets[e.slot] = Array.from({ length: e.sets }, () => ({ kg: sug.kg, reps: sug.reps, done: false }));
+    }
+    return s.sets[e.slot];
+  }
+  function sessionCount(day) {
+    const s = state.session;
+    let done = 0, total = 0;
+    day.exercises.forEach((e) => { total += e.sets; done += (s && s.sets[e.slot] ? s.sets[e.slot].filter((x) => x.done).length : 0); });
+    return { done, total };
+  }
+
+  async function keepAwake(on) {
+    try {
+      if (on && 'wakeLock' in navigator && document.visibilityState === 'visible') wakeLock = await navigator.wakeLock.request('screen');
+      if (!on && wakeLock) { wakeLock.release(); wakeLock = null; }
+    } catch { /* no disponible */ }
+  }
+  document.addEventListener('visibilitychange', () => { if (state.session && document.body.classList.contains('in-workout')) keepAwake(true); });
+
+  function openWorkout() {
+    let root = $('#workout');
+    if (!root) { root = document.createElement('section'); root.id = 'workout'; root.className = 'workout'; document.body.appendChild(root); }
+    document.body.classList.add('in-workout');
+    keepAwake(true);
+    clearInterval(wkClock);
+    wkClock = setInterval(() => { const c = $('#wk-clock'); if (c && state.session) c.textContent = clockText(Date.now() - state.session.startTs); }, 1000);
+    renderWorkout();
+  }
+  function closeWorkout() {
+    document.body.classList.remove('in-workout');
+    const root = $('#workout'); if (root) root.remove();
+    clearInterval(wkClock); keepAwake(false);
+    render();
+  }
+  const clockText = (ms) => { const m = Math.floor(ms / 60000); return m >= 60 ? `${Math.floor(m / 60)} h ${m % 60} min` : `${m}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`; };
+
+  function renderWorkout(scrollTop = true) {
+    const s = state.session, plan = sessionPlan(), day = plan.days[s.day];
+    if (!day) { state.session = null; save(); return closeWorkout(); }
+    s.idx = Math.min(Math.max(0, s.idx), day.exercises.length - 1);
+    const e = day.exercises[s.idx], x = e.ex, kind = kindOf(e), load = hasLoad(e);
+    const sets = sessionSets(e), sug = suggest(e, plan.phase.deload);
+    const cnt = sessionCount(day);
+    const partner = e.group ? day.exercises.find((o) => o !== e && o.group && o.group[0] === e.group[0]) : null;
+    const last = s.idx === day.exercises.length - 1;
+    const unit = kind === 'time' ? 'seg' : 'reps';
+    $('#workout').innerHTML = `
+      <div class="wk-top">
+        <button class="wk-x" data-action="wk-exit" aria-label="Salir (se guarda el progreso)">✕</button>
+        <div class="wk-prog">
+          <div class="small"><b>Ejercicio ${s.idx + 1} de ${day.exercises.length}</b> · ${cnt.done}/${cnt.total} series</div>
+          <div class="wk-bar"><i style="width:${Math.round((cnt.done / cnt.total) * 100)}%"></i></div>
+        </div>
+        <span class="wk-clock" id="wk-clock">${clockText(Date.now() - s.startTs)}</span>
+      </div>
+      <div class="wk-body">
+        ${e.role === 'principal' ? '<span class="badge star">⭐ Ejercicio principal</span>' : ''}${e.group ? `<span class="badge ss">Superserie ${e.group}</span>` : ''}
+        <h2 class="wk-name">${esc(x.n)}</h2>
+        <div class="mchips">${x.m.split(', ').map((m) => `<span class="mchip">${esc(m.charAt(0).toUpperCase() + m.slice(1))}</span>`).join('')}</div>
+        ${exerciseMedia(x, e.pattern)}
+        <div class="scheme">
+          <span><b>${e.sets}</b> ${e.unit}</span><span><b>${esc(e.reps)}</b>${kind === 'reps' ? ' reps' : ''}</span>
+          ${e.rest === '—' || e.rest.startsWith('sin') ? '' : `<span>Descanso <b>${e.rest}</b></span>`}${e.rir != null ? `<span>RIR <b>${e.rir}</b></span>` : ''}
+        </div>
+        ${partner ? `<p class="note-ss">🔁 Superserie: haz una serie de este y pasa a <b>${esc(partner.ex.n)}</b> sin descansar; descansa después de los dos.</p>` : ''}
+        <div class="sug ${sug.up ? 'up' : ''}">💡 ${sug.text}</div>
+        <div class="sets">
+          ${sets.map((st, i) => `
+            <div class="set-row ${st.done ? 'done' : ''}">
+              <span class="set-n">${kind === 'rounds' ? 'Ronda' : 'Serie'} ${i + 1}</span>
+              ${load ? `<label class="set-in"><input type="number" inputmode="decimal" step="0.5" min="0" data-wk="kg" data-i="${i}" value="${st.kg === '' ? '' : st.kg}" placeholder="—" aria-label="Kilos serie ${i + 1}"><small>kg</small></label>` : ''}
+              ${kind === 'rounds' ? `<span class="muted small set-fill">${esc(e.reps)}</span>` : `<label class="set-in"><input type="number" inputmode="numeric" step="1" min="0" data-wk="reps" data-i="${i}" value="${st.reps === '' ? '' : st.reps}" placeholder="—" aria-label="${unit} serie ${i + 1}"><small>${unit}</small></label>`}
+              <button class="set-ok" data-action="wk-set" data-i="${i}" aria-label="${st.done ? 'Desmarcar' : 'Marcar'} serie ${i + 1}">${st.done ? '✓' : '○'}</button>
+            </div>`).join('')}
+          <button class="wk-add" data-action="wk-addset">+ Añadir serie</button>
+        </div>
+        <details>
+          <summary>Cómo hacerlo</summary>
+          <ol>${x.how.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>
+          <p class="err">⚠️ <b>Error común:</b> ${esc(x.err)}</p>
+        </details>
+      </div>
+      <div class="wk-nav">
+        <button data-action="wk-prev" ${s.idx === 0 ? 'disabled' : ''}>◀ Anterior</button>
+        ${last ? '<button class="primary" data-action="wk-finish">🏁 Terminar</button>' : `<button class="primary" data-action="wk-next">Siguiente ▶</button>`}
+      </div>`;
+    if (scrollTop) $('#workout').scrollTop = 0;
+  }
+
+  function startWorkout() {
+    const s = state.session;
+    if (s && s.day !== state.day) {
+      if (!confirm(`Tienes un entrenamiento sin terminar del Día ${s.day + 1}. ¿Descartarlo y empezar el Día ${state.day + 1}?`)) { state.day = s.day; save(); return openWorkout(); }
+      state.session = null;
+    }
+    if (!state.session) state.session = { day: state.day, startTs: Date.now(), idx: 0, sets: {} };
+    save(); openWorkout();
+  }
+
+  function onSetToggle(i) {
+    const s = state.session, plan = sessionPlan(), day = plan.days[s.day];
+    const e = day.exercises[s.idx], sets = sessionSets(e), st = sets[i];
+    const kind = kindOf(e);
+    if (st.done) { st.done = false; save(); return renderWorkout(false); }
+    if (kind !== 'rounds' && !(Number(st.reps) > 0)) return toast(kind === 'time' ? 'Anota los segundos' : 'Anota las repeticiones');
+    if (hasLoad(e) && st.kg === '') return toast('Anota el peso (pon 0 si fue sin peso)');
+    st.done = true;
+    if (hasLoad(e) && Number(st.kg) > 0) state.loads[e.ex.id] = Number(st.kg);
+    const allDone = sets.every((x) => x.done);
+    if (allDone) { const d = new Set(state.done[s.day] || []); d.add(e.slot); state.done[s.day] = [...d]; }
+    const partnerIdx = e.group ? day.exercises.findIndex((o) => o !== e && o.group && o.group[0] === e.group[0]) : -1;
+    const pending = (idx) => idx >= 0 && sessionSets(day.exercises[idx]).some((x) => !x.done);
+    if (e.group && e.group.endsWith('1') && pending(partnerIdx)) {
+      s.idx = partnerIdx; toast(`Sin descanso → ${day.exercises[partnerIdx].ex.n}`);
+    } else {
+      if (e.restSec && !(allDone && s.idx === day.exercises.length - 1)) startTimer(e.restSec);
+      if (e.group && e.group.endsWith('2') && pending(partnerIdx)) s.idx = partnerIdx;
+      else if (allDone) {
+        const next = day.exercises.findIndex((o, k) => k > s.idx && sessionSets(o).some((x) => !x.done));
+        if (next >= 0) { s.idx = next; toast(`Siguiente: ${day.exercises[next].ex.n}`); } else toast('¡Última serie hecha! Toca 🏁 Terminar');
+      }
+    }
+    save(); renderWorkout(allDone || s.idx !== day.exercises.indexOf(e));
+  }
+
+  function finishWorkout() {
+    const s = state.session, before = getCycle(), plan = generatePlan(state.profile, state.swaps, before), day = plan.days[s.day];
+    const cnt = sessionCount(day);
+    if (cnt.done === 0 && !confirm('No has marcado ninguna serie. ¿Terminar igualmente?')) return;
+    const ts = Date.now(), date = today(), prs = [];
+    let volume = 0;
+    day.exercises.forEach((e) => {
+      const done = (s.sets[e.slot] || []).filter((x) => x.done).map((x) => ({ kg: hasLoad(e) ? Number(x.kg) || 0 : 0, reps: Number(x.reps) || 0 }));
+      if (!done.length) return;
+      const hist = state.log[e.ex.id] || (state.log[e.ex.id] = []);
+      if (kindOf(e) === 'reps' && hasLoad(e) && hist.length) {
+        const prevKg = Math.max(...hist.flatMap((h) => h.sets.map((x) => x.kg || 0)));
+        const prev1 = Math.max(...hist.flatMap((h) => h.sets.map((x) => e1rm(x.kg, x.reps))));
+        const kg = Math.max(...done.map((x) => x.kg)), r1 = Math.max(...done.map((x) => e1rm(x.kg, x.reps)));
+        if (kg > prevKg) prs.push(`${e.ex.n}: nuevo peso máximo, ${kgFmt(kg)} kg`);
+        else if (r1 > prev1 + 0.01) prs.push(`${e.ex.n}: mejor marca (1RM estimado ${kgFmt(Math.round(r1 * 2) / 2)} kg)`);
+      }
+      hist.push({ ts, date, sets: done });
+      volume += done.reduce((a, x) => a + x.kg * x.reps, 0);
+    });
+    const doneSlots = day.exercises.filter((e) => (s.sets[e.slot] || []).some((x) => x.done)).length;
+    state.history.push({ date, ts, name: day.name, done: doneSlots, total: day.exercises.length, week: before.week, block: before.block, sets: cnt.done, volume: Math.round(volume), min: Math.round((ts - s.startTs) / 60000) });
+    state.done[s.day] = [];
+    state.day = (s.day + 1) % plan.days.length;
+    state.session = null;
+    save();
+    const after = getCycle();
+    const cycleMsg = after.block !== before.block ? `🎉 ¡Ciclo ${before.block + 1} completado! Tus ejercicios han cambiado.` : after.week !== before.week ? `✅ ¡Semana ${before.week} completada!` : '';
+    $('#timer').classList.add('hidden'); clearInterval(timerInt);
+    $('#workout').innerHTML = `
+      <div class="wk-done">
+        <div class="wk-trophy">🏆</div>
+        <h2>¡Entrenamiento terminado!</h2>
+        <p class="muted">${esc(day.name)}</p>
+        <div class="stats">
+          <div class="stat"><div class="k">Duración</div><div class="v">${Math.max(1, Math.round((ts - s.startTs) / 60000))} <small>min</small></div></div>
+          <div class="stat"><div class="k">Series</div><div class="v">${cnt.done}<small> / ${cnt.total}</small></div></div>
+          ${volume ? `<div class="stat big"><div class="k">Peso total movido</div><div class="v">${fmt(Math.round(volume))} <small>kg</small></div><div class="k">Suma de kilos × repeticiones de todas las series</div></div>` : ''}
+        </div>
+        ${prs.length ? `<div class="card prs"><h3>🔥 Récords de hoy</h3><ul>${prs.map((p) => `<li>${esc(p)}</li>`).join('')}</ul></div>` : ''}
+        ${cycleMsg ? `<p class="center">${cycleMsg}</p>` : ''}
+        <button class="btn" data-action="wk-close">Listo</button>
+        <button class="btn secondary" data-action="wk-progress">📈 Ver mi progreso</button>
+      </div>`;
+    $('#workout').scrollTop = 0;
+    keepAwake(false);
+  }
+
+  // ---------- Gráficas ----------
+  // Una sola serie: línea de 2 px en el color principal, puntos con borde del fondo, cuadrícula suave
+  // y el último valor rotulado. Al tocar se muestra el valor del punto más cercano.
+  function lineChart(pts, unit, label) {
+    if (pts.length < 2) return `<p class="muted small">Necesitas al menos 2 registros para ver la gráfica.</p>`;
+    const W = 340, H = 180, L = 38, R = 14, T = 16, B = 26;
+    const ys = pts.map((p) => p.y);
+    let y0 = Math.min(...ys), y1 = Math.max(...ys);
+    const pad = (y1 - y0) * 0.15 || Math.max(1, y1 * 0.05);
+    y0 -= pad; y1 += pad;
+    const stepRaw = (y1 - y0) / 3, mag = 10 ** Math.floor(Math.log10(stepRaw));
+    const step = [1, 2, 2.5, 5, 10].map((k) => k * mag).find((k) => k >= stepRaw);
+    y0 = Math.floor(y0 / step) * step; y1 = Math.ceil(y1 / step) * step;
+    const x0 = pts[0].x, x1 = pts[pts.length - 1].x || x0 + 1;
+    const X = (v) => L + ((v - x0) / (x1 - x0 || 1)) * (W - L - R);
+    const Y = (v) => T + (1 - (v - y0) / (y1 - y0)) * (H - T - B);
+    const ticks = []; for (let v = y0; v <= y1 + step / 2; v += step) ticks.push(v);
+    const d = pts.map((p, i) => `${i ? 'L' : 'M'}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join('');
+    const lp = pts[pts.length - 1];
+    const short = (ts) => new Date(ts).toLocaleDateString('es', { day: 'numeric', month: 'short' });
+    const data = pts.map((p) => [Number(X(p.x).toFixed(1)), Number(Y(p.y).toFixed(1)), `${kgFmt(Math.round(p.y * 10) / 10)} ${unit} · ${short(p.x)}`]);
+    return `<div class="chart" data-pts='${esc(JSON.stringify(data))}'>
+      <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}: de ${kgFmt(Math.round(pts[0].y * 10) / 10)} a ${kgFmt(Math.round(lp.y * 10) / 10)} ${unit} en ${pts.length} registros">
+        ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="grid"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" class="axis" text-anchor="end">${kgFmt(Math.round(v * 10) / 10)}</text>`).join('')}
+        <text x="${L}" y="${H - 6}" class="axis">${short(x0)}</text>
+        <text x="${W - R}" y="${H - 6}" class="axis" text-anchor="end">${short(lp.x)}</text>
+        <path d="${d}" class="line"/>
+        ${pts.length <= 40 ? pts.map((p) => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" class="dot"/>`).join('') : ''}
+        <text x="${Math.min(X(lp.x), W - R).toFixed(1)}" y="${(Y(lp.y) - 10).toFixed(1)}" class="val" text-anchor="end">${kgFmt(Math.round(lp.y * 10) / 10)} ${unit}</text>
+        <g class="hover hidden"><line class="cross" y1="${T}" y2="${H - B}"/><circle r="6" class="hdot"/></g>
+      </svg>
+      <div class="tip hidden"></div>
+    </div>`;
+  }
+  function chartHover(el, clientX) {
+    const pts = JSON.parse(el.dataset.pts), svg = el.querySelector('svg'), r = svg.getBoundingClientRect();
+    const vx = ((clientX - r.left) / r.width) * 340;
+    const p = pts.reduce((a, b) => (Math.abs(b[0] - vx) < Math.abs(a[0] - vx) ? b : a));
+    const g = svg.querySelector('.hover'); g.classList.remove('hidden');
+    g.querySelector('.cross').setAttribute('x1', p[0]); g.querySelector('.cross').setAttribute('x2', p[0]);
+    g.querySelector('.hdot').setAttribute('cx', p[0]); g.querySelector('.hdot').setAttribute('cy', p[1]);
+    const tip = el.querySelector('.tip'); tip.textContent = p[2]; tip.classList.remove('hidden');
+    tip.style.left = `${Math.min(Math.max((p[0] / 340) * 100, 18), 82)}%`;
+  }
+  document.addEventListener('pointerdown', (ev) => { const c = ev.target.closest('.chart'); if (c) chartHover(c, ev.clientX); });
+  document.addEventListener('pointermove', (ev) => { const c = ev.target.closest('.chart'); if (c && (ev.buttons || ev.pointerType === 'mouse')) chartHover(c, ev.clientX); });
+
+  function strengthSection() {
+    const ids = Object.keys(state.log).filter((k) => state.log[k].length);
+    if (!ids.length) return `<div class="card"><p class="muted small">Entrena con <b>▶ Empezar entrenamiento</b> en la pestaña Rutina y anota tus series: aquí verás tus gráficas de fuerza y tus récords.</p></div>`;
+    ids.sort((a, b) => state.log[b][state.log[b].length - 1].ts - state.log[a][state.log[a].length - 1].ts);
+    const id = ids.includes(state.progEx) ? state.progEx : ids[0];
+    const ex = EX_BY_ID[id] || { n: id, eq: 'gym' };
+    const h = state.log[id];
+    const loaded = h.some((s) => s.sets.some((x) => x.kg > 0));
+    const timeLike = ex.time;
+    let pts, unit, what;
+    if (loaded) { pts = h.map((s) => ({ x: s.ts, y: Math.max(...s.sets.map((x) => e1rm(x.kg, x.reps))) })); unit = 'kg'; what = '1RM estimado'; }
+    else if (timeLike) { pts = h.map((s) => ({ x: s.ts, y: Math.max(...s.sets.map((x) => x.reps)) })); unit = 's'; what = 'Mejor serie (segundos)'; }
+    else { pts = h.map((s) => ({ x: s.ts, y: s.sets.reduce((a, x) => a + x.reps, 0) })); unit = 'reps'; what = 'Repeticiones totales'; }
+    let best = null;
+    h.forEach((s) => s.sets.forEach((x) => { if (!best || x.kg > best.kg || (x.kg === best.kg && x.reps > best.reps)) best = { ...x, date: s.date }; }));
+    const top1 = Math.max(...pts.map((p) => p.y));
+    return `
+      <div class="card">
+        <label class="small muted" for="prog-ex">Ejercicio</label>
+        <select id="prog-ex" data-action="prog-ex">${ids.map((k) => `<option value="${k}" ${k === id ? 'selected' : ''}>${esc((EX_BY_ID[k] || { n: k }).n)}</option>`).join('')}</select>
+        <div class="stats" style="margin-top:12px">
+          ${loaded ? `<div class="stat"><div class="k">Peso máximo</div><div class="v">${kgFmt(best.kg)} <small>kg × ${best.reps}</small></div><div class="k">${fmtDate(best.date)}</div></div>
+          <div class="stat"><div class="k">1RM estimado</div><div class="v">${kgFmt(Math.round(top1 * 2) / 2)} <small>kg</small></div><div class="k">Lo máximo para 1 repetición</div></div>`
+          : `<div class="stat"><div class="k">Mejor marca</div><div class="v">${kgFmt(top1)} <small>${unit}</small></div></div><div class="stat"><div class="k">Sesiones</div><div class="v">${h.length}</div></div>`}
+        </div>
+        <h3 class="chart-title">${what}</h3>
+        ${lineChart(pts, unit, `${what} en ${ex.n}`)}
+        <ul class="list small" style="margin-top:8px">${[...h].reverse().slice(0, 6).map((s) => `<li><span>${fmtDate(s.date)}</span><span class="muted">${setsText(s.sets, timeLike ? 'time' : '')}</span></li>`).join('')}</ul>
+        ${loaded ? '<p class="muted small" style="margin-top:8px">El 1RM estimado (fórmula de Epley) resume cada sesión en un número: sube si levantas más peso o más repeticiones con el mismo peso.</p>' : ''}
       </div>`;
   }
 
@@ -472,7 +814,19 @@
       else if (after.week !== before.week) toast(`✅ ¡Semana ${before.week} completada! Empieza: ${generatePlan(state.profile, state.swaps, after).phase.name}`);
       else toast('¡Sesión registrada! Buen trabajo 💪');
       render(); window.scrollTo(0, 0);
-    } else if (a === 'next-week') {
+    } else if (a === 'wk-start') startWorkout();
+    else if (a === 'wk-discard') { if (confirm('¿Descartar el entrenamiento en curso? Se perderán las series anotadas.')) { state.session = null; save(); render(); } }
+    else if (a === 'wk-exit') { save(); closeWorkout(); toast('Progreso guardado. Puedes continuar cuando quieras.'); }
+    else if (a === 'wk-set') onSetToggle(Number(t.dataset.i));
+    else if (a === 'wk-prev') { state.session.idx--; save(); renderWorkout(); }
+    else if (a === 'wk-next') { state.session.idx++; save(); renderWorkout(); }
+    else if (a === 'wk-addset') {
+      const e = sessionPlan().days[state.session.day].exercises[state.session.idx], sets = sessionSets(e), l = sets[sets.length - 1];
+      sets.push({ kg: l ? l.kg : '', reps: l ? l.reps : '', done: false }); save(); renderWorkout(false);
+    } else if (a === 'wk-finish') finishWorkout();
+    else if (a === 'wk-close') { closeWorkout(); window.scrollTo(0, 0); }
+    else if (a === 'wk-progress') { closeWorkout(); setTab('progreso'); }
+    else if (a === 'next-week') {
       const c = getCycle();
       if (confirm(c.week === 4 ? '¿Empezar un ciclo nuevo? Cambiarán los ejercicios.' : `¿Pasar a la semana ${c.week + 1} sin completar las sesiones de esta?`)) jumpToWeek(c.idx + 1);
     } else if (a === 'next-block') {
@@ -497,7 +851,7 @@
       const arr = new Set(state.done[state.day] || []);
       t.checked ? arr.add(slot) : arr.delete(slot);
       state.done[state.day] = [...arr]; save(); render();
-    } else if (t.dataset.action === 'load') {
+    } else if (t.dataset.action === 'prog-ex') { state.progEx = t.value; save(); render(); } else if (t.dataset.action === 'load') {
       const v = parseFloat(t.value);
       if (isFinite(v) && v >= 0) state.loads[t.dataset.id] = v; else delete state.loads[t.dataset.id];
       save();
@@ -508,6 +862,18 @@
         state = Object.assign(defaults(), data); save(); toast('Copia importada'); setTab('rutina');
       }).catch(() => toast('El archivo no es una copia válida'));
     }
+  });
+
+  // Series del modo Entrenar: se guardan al escribir (sin redibujar, para no perder el toque en ✓)
+  document.addEventListener('input', (ev) => {
+    const t = ev.target;
+    if (!t.dataset.wk || !state.session) return;
+    const e = sessionPlan().days[state.session.day].exercises[state.session.idx], sets = sessionSets(e), i = Number(t.dataset.i);
+    const v = t.value === '' ? '' : Number(t.value);
+    sets[i][t.dataset.wk] = v;
+    // Un peso nuevo se copia a las series siguientes aún no hechas
+    if (t.dataset.wk === 'kg') sets.forEach((st, j) => { if (j > i && !st.done) { st.kg = v; const inp = document.querySelector(`[data-wk="kg"][data-i="${j}"]`); if (inp) inp.value = v; } });
+    save();
   });
 
   document.addEventListener('submit', (e) => {
