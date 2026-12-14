@@ -262,7 +262,7 @@
 
   // ---------- 3D (Three.js, se descarga solo cuando hace falta) ----------
   // Si el celular no soporta WebGL o la descarga falla, se queda la animación 2D.
-  let three = null, threeState = 'idle'; // idle → loading → ready | failed
+  let three = null, fails = 0, threeState = 'idle'; // idle → loading → ready | failed
   function webglOK() {
     try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')); } catch (e) { return false; }
   }
@@ -295,15 +295,16 @@
         const t = (clock.get(svg) || 0) + (svg.closest('.paused') ? 0 : dt);
         clock.set(svg, t);
         const r = svg.getBoundingClientRect();
-        if (r.bottom < 0 || r.top > innerHeight) return; // fuera de pantalla: no se dibuja
+        if (!r.width || !r.height || r.bottom < 0 || r.top > innerHeight) return; // oculta o fuera de pantalla: no se dibuja
         load3D();
         if (threeState === 'ready') {
           const cv = canvasFor(svg);
           const box = cv.getBoundingClientRect();
           const dpr = Math.min(2, window.devicePixelRatio || 1);
           const w = Math.round(box.width * dpr), h = Math.round(box.height * dpr);
+          if (!w || !h) return;
           if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; }
-          try { if (three.draw(svg.dataset.fig, t, cv, API)) return; } catch (e) { threeState = 'failed'; }
+          try { if (three.draw(svg.dataset.fig, t, cv, API)) { fails = 0; return; } } catch (e) { if (++fails > 20) threeState = 'failed'; }
           cv.remove(); svg.style.visibility = '';
         }
         const old = svg.previousElementSibling;
