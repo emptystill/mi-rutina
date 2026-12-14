@@ -442,11 +442,7 @@
     if (a === 'swap') {
       const k = `${getCycle().block}:${state.day}-${t.dataset.slot}`;
       state.swaps[k] = (state.swaps[k] || 0) + 1; save(); render();
-    } else if (a === 'media') {
-      const paused = t.classList.toggle('paused');
-      const svg = t.querySelector('svg');
-      if (svg) paused ? svg.pauseAnimations() : svg.unpauseAnimations();
-    }
+    } else if (a === 'media') t.classList.toggle('paused'); // fotos y animaciones se pausan con la clase
     else if (a === 'timer') startTimer(Number(t.dataset.sec));
     else if (a === 'timer-add') { timerEnd = Math.max(timerEnd, Date.now()) + 15000; $('#timer').classList.remove('finished'); clearInterval(timerInt); timerInt = setInterval(tick, 250); tick(); }
     else if (a === 'timer-stop') { clearInterval(timerInt); $('#timer').classList.add('hidden'); }
