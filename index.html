@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Mi Rutina</title>
-  <meta name="theme-color" content="#0f1115">
+  <meta name="theme-color" content="#070a13">
   <meta name="description" content="Rutinas de gimnasio personalizadas según tu altura, peso, objetivo y equipo. Gratis y sin conexión.">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icons/icon-192.png">
@@ -28,17 +28,20 @@
   </main>
 
   <div id="timer" class="timer hidden" role="status" aria-live="polite">
-    <span id="timer-label">Descanso</span>
-    <strong id="timer-time">0:00</strong>
+    <svg class="ring" viewBox="0 0 44 44" aria-hidden="true">
+      <defs><linearGradient id="tgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a855f7"/><stop offset=".5" stop-color="#6366f1"/><stop offset="1" stop-color="#22d3ee"/></linearGradient></defs>
+      <circle class="ring-bg" cx="22" cy="22" r="19"/><circle class="ring-fg" id="timer-ring" cx="22" cy="22" r="19"/>
+    </svg>
+    <div class="timer-txt"><span id="timer-label">Descanso</span><strong id="timer-time">0:00</strong></div>
     <button data-action="timer-add" aria-label="Añadir 15 segundos">+15 s</button>
     <button data-action="timer-stop" aria-label="Detener">✕</button>
   </div>
 
   <nav class="bottomnav">
-    <button data-tab="perfil"><span class="ic">👤</span>Perfil</button>
-    <button data-tab="rutina"><span class="ic">🏋️</span>Rutina</button>
-    <button data-tab="nutricion"><span class="ic">🍽️</span>Nutrición</button>
-    <button data-tab="progreso"><span class="ic">📈</span>Progreso</button>
+    <button data-tab="perfil"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4.4 3.6-7 8-7s8 2.6 8 7"/></svg></span>Perfil</button>
+    <button data-tab="rutina"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 6.5v11M17.5 6.5v11M3.5 9.5v5M20.5 9.5v5M6.5 12h11"/></svg></span>Rutina</button>
+    <button data-tab="nutricion"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7c-1.5-2-5-2.5-6.5.5S5 15 7 18s3.5 3 5 2c1.5 1 3 1 5-2s3-7.5 1.5-10.5S13.5 5 12 7Z"/><path d="M12 7c0-2 1-3.5 3-4"/></svg></span>Nutrición</button>
+    <button data-tab="progreso"><span class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h16"/><path d="m5 15 4.5-5 3.5 3.5L19 7"/><path d="M15 7h4v4"/></svg></span>Progreso</button>
   </nav>
 
   <script src="js/exercises.js"></script>

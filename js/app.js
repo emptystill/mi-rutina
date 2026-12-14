@@ -23,8 +23,9 @@
   function toast(msg) {
     const t = document.createElement('div');
     t.className = 'toast'; t.textContent = msg;
+    document.querySelectorAll('.toast').forEach((o) => o.remove());
     document.body.appendChild(t);
-    setTimeout(() => t.remove(), 2200);
+    setTimeout(() => { t.classList.add('out'); setTimeout(() => t.remove(), 300); }, 2200);
   }
 
   // ---------- Navegación ----------
@@ -34,7 +35,12 @@
     document.querySelectorAll('.bottomnav button').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
     render();
     window.scrollTo(0, 0);
+    // Entrada escalonada de los bloques de la pestaña
+    const sec = $('#tab-' + tab);
+    sec.classList.remove('enter'); void sec.offsetWidth; sec.classList.add('enter');
+    clearTimeout(setTab.t); setTab.t = setTimeout(() => sec.classList.remove('enter'), 900);
   }
+  const buzz = (ms = 12) => { try { navigator.vibrate && navigator.vibrate(ms); } catch { /* sin vibración */ } };
 
   function render() {
     const titles = { perfil: 'Tu perfil', rutina: 'Tu rutina', nutricion: 'Nutrición y cuerpo', progreso: 'Tu progreso' };
@@ -291,9 +297,9 @@
   }
 
   // ---------- Temporizador de descanso ----------
-  let timerEnd = 0, timerInt = null;
+  let timerEnd = 0, timerInt = null, timerTotal = 1;
   function startTimer(sec) {
-    timerEnd = Date.now() + sec * 1000;
+    timerEnd = Date.now() + sec * 1000; timerTotal = sec * 1000;
     $('#timer').classList.remove('hidden', 'finished');
     $('#timer-label').textContent = 'Descanso';
     clearInterval(timerInt);
@@ -303,6 +309,8 @@
   function tick() {
     const left = Math.max(0, Math.round((timerEnd - Date.now()) / 1000));
     $('#timer-time').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
+    const frac = Math.min(1, Math.max(0, (timerEnd - Date.now()) / timerTotal));
+    $('#timer-ring').style.strokeDashoffset = String(119.4 * (1 - frac));
     if (left <= 0) {
       clearInterval(timerInt);
       $('#timer-label').textContent = '¡Siguiente serie!';
@@ -638,7 +646,7 @@
     if (st.done) { st.done = false; save(); return renderWorkout(false); }
     if (kind !== 'rounds' && !(Number(st.reps) > 0)) return toast(kind === 'time' ? 'Anota los segundos' : 'Anota las repeticiones');
     if (hasLoad(e) && st.kg === '') return toast('Anota el peso (pon 0 si fue sin peso)');
-    st.done = true;
+    st.done = true; buzz(18);
     if (hasLoad(e) && Number(st.kg) > 0) state.loads[e.ex.id] = Number(st.kg);
     const allDone = sets.every((x) => x.done);
     if (allDone) { const d = new Set(state.done[s.day] || []); d.add(e.slot); state.done[s.day] = [...d]; }
@@ -703,6 +711,20 @@
       </div>`;
     $('#workout').scrollTop = 0;
     keepAwake(false);
+    confetti(prs.length ? 90 : 50); buzz([30, 60, 30]);
+  }
+
+  function confetti(n) {
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const box = document.createElement('div'); box.className = 'confetti';
+    const cols = ['#a855f7', '#6366f1', '#22d3ee', '#34d399', '#fbbf24', '#fb7185'];
+    for (let i = 0; i < n; i++) {
+      const c = document.createElement('i');
+      c.style.cssText = `left:${Math.random() * 100}%;background:${cols[i % cols.length]};--dx:${(Math.random() - 0.5) * 160}px;--r:${Math.random() * 720 - 360}deg;animation-duration:${1.8 + Math.random() * 1.6}s;animation-delay:${Math.random() * 0.4}s;width:${6 + Math.random() * 5}px`;
+      box.appendChild(c);
+    }
+    document.body.appendChild(box);
+    setTimeout(() => box.remove(), 4200);
   }
 
   // ---------- Gráficas ----------
@@ -731,7 +753,12 @@
         ${ticks.map((v) => `<line x1="${L}" x2="${W - R}" y1="${Y(v).toFixed(1)}" y2="${Y(v).toFixed(1)}" class="grid"/><text x="${L - 6}" y="${(Y(v) + 4).toFixed(1)}" class="axis" text-anchor="end">${kgFmt(Math.round(v * 10) / 10)}</text>`).join('')}
         <text x="${L}" y="${H - 6}" class="axis">${short(x0)}</text>
         <text x="${W - R}" y="${H - 6}" class="axis" text-anchor="end">${short(lp.x)}</text>
-        <path d="${d}" class="line"/>
+        <defs>
+          <linearGradient id="cgrad" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="#a855f7"/><stop offset=".55" stop-color="#6366f1"/><stop offset="1" stop-color="#22d3ee"/></linearGradient>
+          <linearGradient id="cfill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".35"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></linearGradient>
+        </defs>
+        <path d="${d}L${X(lp.x).toFixed(1)},${H - B}L${X(x0).toFixed(1)},${H - B}Z" class="area"/>
+        <path d="${d}" class="line" pathLength="1"/>
         ${pts.length <= 40 ? pts.map((p) => `<circle cx="${X(p.x).toFixed(1)}" cy="${Y(p.y).toFixed(1)}" r="4" class="dot"/>`).join('') : ''}
         <text x="${Math.min(X(lp.x), W - R).toFixed(1)}" y="${(Y(lp.y) - 10).toFixed(1)}" class="val" text-anchor="end">${kgFmt(Math.round(lp.y * 10) / 10)} ${unit}</text>
         <g class="hover hidden"><line class="cross" y1="${T}" y2="${H - B}"/><circle r="6" class="hdot"/></g>
@@ -797,7 +824,7 @@
       state.swaps[k] = (state.swaps[k] || 0) + 1; save(); render();
     } else if (a === 'media') t.classList.toggle('paused'); // fotos y animaciones se pausan con la clase
     else if (a === 'timer') startTimer(Number(t.dataset.sec));
-    else if (a === 'timer-add') { timerEnd = Math.max(timerEnd, Date.now()) + 15000; $('#timer').classList.remove('finished'); clearInterval(timerInt); timerInt = setInterval(tick, 250); tick(); }
+    else if (a === 'timer-add') { timerEnd = Math.max(timerEnd, Date.now()) + 15000; timerTotal = Math.max(timerTotal, timerEnd - Date.now()); $('#timer').classList.remove('finished'); clearInterval(timerInt); timerInt = setInterval(tick, 250); tick(); }
     else if (a === 'timer-stop') { clearInterval(timerInt); $('#timer').classList.add('hidden'); }
     else if (a === 'complete') {
       const before = getCycle();
@@ -850,6 +877,7 @@
       const slot = Number(t.dataset.slot);
       const arr = new Set(state.done[state.day] || []);
       t.checked ? arr.add(slot) : arr.delete(slot);
+      if (t.checked) buzz(15);
       state.done[state.day] = [...arr]; save(); render();
     } else if (t.dataset.action === 'prog-ex') { state.progEx = t.value; save(); render(); } else if (t.dataset.action === 'load') {
       const v = parseFloat(t.value);
